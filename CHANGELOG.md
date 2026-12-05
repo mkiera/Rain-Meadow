@@ -48,6 +48,7 @@
 - Synced pup's foodbar 
 - Fixed karma, food and cycle resetting for players still in the cycle while the host waits in a menu
 - Fixed Rivulet's heart restoration starting only for the player who used the cell, which left the other players' heart powered off on their screens
+- Fixed Spearmaster's first meeting with Five Pebbles being saved only for the player who had it, so Pebbles could repeat it after the next sleep
 
 ## Meadow
 - Fixed collectibles not respawning when re-entering a region occupied by other users
