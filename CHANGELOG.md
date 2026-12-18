@@ -84,6 +84,7 @@
 - Fixed Rivulet's ending at Moon running only for the player who finished it when that player was not the host, which left the host in the cycle and the host's save without the ending
 - Fixed the Rarefaction Cell being taken from Pebbles' core only for the player who grabbed it, which left the host's save without it
 - Fixed Saint's ascension of Moon or Pebbles and Saint's ending being saved only by the player who did them, which lost them from the host's save
+- Fixed Gourmand's Outer Expanse ending being saved only by the player who finished it, which left the host's save and the other players without the ending and the unlocked Outer Expanse gate
 
 ## Meadow
 - Fixed collectibles not respawning when re-entering a region occupied by other users
