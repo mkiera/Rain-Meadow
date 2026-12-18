@@ -138,6 +138,7 @@ namespace RainMeadow
             //On.Watcher.WarpPoint.PerformWarp += WarpPoint_PerformWarp;
             On.Watcher.PrinceBehavior.InitateConversation += Watcher_PrinceBehavior_InitateConversation;
             On.SSOracleBehavior.Update += SSOracleBehavior_Update;
+            On.SSOracleBehavior.SSOracleMeetPurple.Update += SSOracleBehavior_SSOracleMeetPurple_Update;
             IL.Watcher.Barnacle.LoseShell += Watcher_Barnacle_LoseShell;
             On.Watcher.SpinningTop.SpawnWarpPoint += SpinningTop_SpawnWarpPoint;
             On.Watcher.SpinningTop.RaiseRippleLevel += SpinningTop_RaiseRippleLevel;
@@ -698,6 +699,20 @@ namespace RainMeadow
                 foreach (var player in OnlineManager.players)
                 {
                     if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.MoonSpearmasterProgress, saveState.deathPersistentSaveData.theMark, saveState.miscWorldSaveData.smPearlTagged, saveState.miscWorldSaveData.SLOracleState.playerEncounters);
+                }
+            }
+        }
+
+        private void SSOracleBehavior_SSOracleMeetPurple_Update(On.SSOracleBehavior.SSOracleMeetPurple.orig_Update orig, SSOracleBehavior.SSOracleMeetPurple self)
+        {
+            var saveData = self.oracle.room.game.GetStorySession.saveState.miscWorldSaveData;
+            bool hadMet = saveData.SSaiConversationsHad > 0;
+            orig(self);
+            if (isStoryMode(out _) && !hadMet && saveData.SSaiConversationsHad > 0)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.SpearmasterMetPebbles);
                 }
             }
         }

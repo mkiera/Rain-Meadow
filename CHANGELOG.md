@@ -77,6 +77,7 @@
 - Fixed broadcasts a guest collects as Spearmaster not being saved, which lost them at the next cycle
 - Fixed Spearmaster's broadcast ending running only for the player who climbed the antenna, which left the other players in the cycle and the host's save without the ending
 - Fixed Moon's mark and her message on the Spearmaster pearl reaching only the player who met her, and being lost after the next sleep
+- Fixed Spearmaster's first meeting with Five Pebbles being saved only for the player who had it, so Pebbles could repeat it after the next sleep
 
 ## Meadow
 - Fixed collectibles not respawning when re-entering a region occupied by other users
