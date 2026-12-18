@@ -37,6 +37,7 @@
 - Fixed vulture grubs showing no beam to players who enter the room during a signal
 - Fixed partially eaten karma flowers appearing whole to players who join later
 - Fixed LAN players dropping the host after one long frame, such as a loading hitch while joining a lobby
+- Fixed partly eaten hazers appearing whole to players joining the room
 - Fixed Firebugs, they now switch to their aggressive state correctly
 - Fixed FireEgg visuals
 - Fixed Jellyfish sometimes stunning the thrower on other player's screens causing it to appear deactivated.
