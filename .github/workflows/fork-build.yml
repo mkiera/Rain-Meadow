@@ -1,0 +1,70 @@
+name: Fork build
+
+# Every push to main publishes the next fork-N release with RainMeadow-fork.zip, which the Meadow fork installer lists.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The game's assemblies cannot be in this public repository, so they come from a private one
+      - uses: actions/checkout@v4
+        with:
+          repository: mkiera/rainworld-meadow-lib
+          ssh-key: ${{ secrets.MEADOW_LIB_DEPLOY_KEY }}
+          path: .lib-src
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: |
+          cp .lib-src/*.dll lib/
+          dotnet build "Rain Meadow.csproj" -c Release -nologo -v q
+
+      - name: Package and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' | sed -n 's/^fork-\([0-9]\+\)$/\1/p' | sort -n | tail -1)
+          tag="fork-$(( ${last:-0} + 1 ))"
+          work=$(mktemp -d)
+          git archive HEAD Mod | tar -x -C "$work"
+          mkdir -p "$work/rainmeadow-fork/plugins"
+          cp -r "$work/Mod/." "$work/rainmeadow-fork/"
+          cp "Mod/plugins/Rain Meadow.dll" "Mod/plugins/Rain Meadow.pdb" "$work/rainmeadow-fork/plugins/"
+          echo "$tag" > "$work/rainmeadow-fork/fork-build.txt"
+          (cd "$work" && python3 -I -c 'import os, zipfile
+          with zipfile.ZipFile("RainMeadow-fork.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for d, _, fs in os.walk("rainmeadow-fork"):
+                  for f in sorted(fs): z.write(os.path.join(d, f))')
+          prev=""
+          if [ -n "${last:-}" ]; then
+            prev=$(gh release view "fork-$last" -R "$GITHUB_REPOSITORY" --json targetCommitish -q .targetCommitish)
+          fi
+          {
+            echo "Built from main at ${GITHUB_SHA::8}."
+            if [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null; then
+              echo
+              echo "Changes since fork-$last:"
+              git log --first-parent --format='- %s' "$prev..HEAD"
+            fi
+          } > "$work/notes.md"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Meadow fork $tag" --notes-file "$work/notes.md" "$work/RainMeadow-fork.zip"
+          echo "Published $tag at $GITHUB_SHA"
