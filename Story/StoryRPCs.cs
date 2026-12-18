@@ -32,6 +32,16 @@ namespace RainMeadow
             story.applyingRemoteDenLocation = true;
             try
             {
+                if (shelter == "HR_C01" && game.StoryCharacter == MoreSlugcats.MoreSlugcatsEnums.SlugcatStatsName.Saint
+                    && game.world?.name == "SB" && game.overWorld.worldLoader == null && game.manager.upcomingProcess == null)
+                {
+                    // The entrance script starts the warp before saving the den on the player who finished the descent.
+                    var entrance = game.world.GetAbstractRoom("SB_E05SAINT")?.realizedRoom;
+                    var descent = entrance?.updateList.OfType<MoreSlugcats.MSCRoomSpecificScript.VS_E05WrapAround>().FirstOrDefault();
+                    if (descent != null) descent.loadStarted = true;
+                    game.globalRain.ResetRain();
+                    game.overWorld.InitiateSpecialWarp(OverWorld.SpecialWarpType.WARP_VS_HR, descent);
+                }
                 RainWorldGame.ForceSaveNewDenLocation(game, shelter, saveWorldStates);
             }
             finally
@@ -209,10 +219,44 @@ namespace RainMeadow
         }
 
         [RPCMethod]
+        public static void SpearmasterMetPebbles()
+        {
+            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+            if (game.session is not StoryGameSession session) return;
+
+            var saveData = session.saveState.miscWorldSaveData;
+            if (saveData.SSaiConversationsHad < 1) saveData.SSaiConversationsHad = 1;
+            // Pebbles kills the guide overseer before sending Spearmaster away, which sets these in SSOracleMeetPurple.Update.
+            saveData.playerGuideState.InfluenceLike(-6000f, print: false);
+            saveData.playerGuideState.increaseLikeOnSave = false;
+        }
+
+        [RPCMethod]
         public static void GoToSpearmasterEnding(RPCEvent rpc)
         {
-            if (rpc != null && OnlineManager.lobby.owner != rpc.from) return;
+            if (rpc != null && !OnlineManager.lobby.isOwner && OnlineManager.lobby.owner != rpc.from) return;
+            if (rpc != null && OnlineManager.lobby.isOwner)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe && player != rpc.from) player.InvokeOnceRPC(GoToSpearmasterEnding);
+                }
+            }
             if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+            if (RainMeadow.isStoryMode(out var story) && game.StoryCharacter == MoreSlugcats.MoreSlugcatsEnums.SlugcatStatsName.Spear
+                && !game.GetStorySession.saveState.deathPersistentSaveData.altEnding)
+            {
+                bool wasApplying = story.applyingRemoteDenLocation;
+                story.applyingRemoteDenLocation = true;
+                try
+                {
+                    RainWorldGame.BeatGameMode(game, false);
+                }
+                finally
+                {
+                    story.applyingRemoteDenLocation = wasApplying;
+                }
+            }
             game.manager.statsAfterCredits = true;
             game.manager.desiredCreditsSong = "NA_11 - Digital Sundown";
             game.manager.RequestMainProcessSwitch(ProcessManager.ProcessID.Credits);
@@ -386,6 +430,22 @@ namespace RainMeadow
         }
 
         [RPCMethod]
+        public static void MoonSpearmasterProgress(bool theMark, bool smPearlTagged, int moonEncounters)
+        {
+            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null && game.session is StoryGameSession session)) return;
+            var saveState = session.saveState;
+            if (theMark && !saveState.deathPersistentSaveData.theMark)
+            {
+                saveState.deathPersistentSaveData.theMark = true;
+                saveState.deathPersistentSaveData.karma = saveState.deathPersistentSaveData.karmaCap;
+                game.cameras[0].hud?.karmaMeter?.UpdateGraphic();
+            }
+            if (smPearlTagged) saveState.miscWorldSaveData.smPearlTagged = true;
+            var moonState = saveState.miscWorldSaveData.SLOracleState;
+            moonState.playerEncounters = Math.Max(moonState.playerEncounters, moonEncounters);
+        }
+
+        [RPCMethod]
         public static void TriggerGhostHunch(string ghostID)
         {
             if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
@@ -395,6 +455,21 @@ namespace RainMeadow
             var ghostsTalkedTo = game.GetStorySession.saveState.deathPersistentSaveData.ghostsTalkedTo;
             if (!ghostsTalkedTo.ContainsKey(ghostNumber) || ghostsTalkedTo[ghostNumber] < 1)
                 ghostsTalkedTo[ghostNumber] = 1;
+        }
+
+        [RPCMethod]
+        public static void AddChatlogRead(string chatlogID)
+        {
+            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+            if (game.session is not StoryGameSession session) return;
+
+            ExtEnumBase.TryParse(typeof(MoreSlugcats.ChatlogData.ChatlogID), chatlogID, false, out var rawEnumBase);
+            if (rawEnumBase is not MoreSlugcats.ChatlogData.ChatlogID chatlog) return;
+            var deathPersistentSaveData = session.saveState.deathPersistentSaveData;
+            if (deathPersistentSaveData.chatlogsRead.Contains(chatlog)) return;
+            deathPersistentSaveData.chatlogsRead.Add(chatlog);
+            if (session.saveState.miscWorldSaveData.SSaiConversationsHad == 0 && !deathPersistentSaveData.prePebChatlogsRead.Contains(chatlog))
+                deathPersistentSaveData.prePebChatlogsRead.Add(chatlog);
         }
 
         [RPCMethod]
@@ -415,7 +490,7 @@ namespace RainMeadow
             {
                 if (OnlineManager.lobby.isOwner)
                 {
-                    storyGameMode.readyForTransition = StoryGameMode.ReadyForTransition.MeetRequirement;
+                    storyGameMode.MeetTransitionRequirement(regionGate: true);
                 }
                 else
                 {

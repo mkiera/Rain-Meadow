@@ -60,6 +60,7 @@ namespace RainMeadow
             IL.VultureGrub.InitiateSignal += PhysicalObject_Trigger;
 
             On.Spear.Spear_makeNeedle += Spear_makeNeedle;
+            On.Spear.Update += Spear_Update_NeedleFade;
 
             On.AbstractPhysicalObject.AbstractObjectStick.ctor += AbstractObjectStick_ctor;
             On.Creature.SwitchGrasps += Creature_SwitchGrasps;
@@ -518,6 +519,16 @@ namespace RainMeadow
             // apo.realize defaults to inactive even if remote is active
             if (!self.IsLocal()) active = self.spearmasterNeedle_hasConnection;
             orig(self, type, active);
+        }
+
+        private void Spear_Update_NeedleFade(On.Spear.orig_Update orig, Spear self, bool eu)
+        {
+            // a remote needle realizes with an empty fade counter, so it only fades once its owner reports the disconnect
+            if (OnlineManager.lobby != null && self.spearmasterNeedle && self.spearmasterNeedle_hasConnection && !self.IsLocal())
+            {
+                self.spearmasterNeedle_fadecounter = self.spearmasterNeedle_fadecounter_max;
+            }
+            orig(self, eu);
         }
 
         private void PhysicalObject_Trigger(ILContext il)
@@ -1239,20 +1250,23 @@ namespace RainMeadow
                         orig(self, source, directionAndMomentum, hitChunk, hitAppendage, type, damage, stunBonus);
                         return;
                     }
-                    if ((onlineTrueVillain.owner.isMe || onlineTrueVillain.isPending) && !onlineApo.owner.isMe) // I'm violencing a remote entity
+                    if (!(trueVillain is Weapon)) // handled Weapon_HitSomething
                     {
-                        OnlinePhysicalObject onlineVillain = null;
-                        if (source != null && !OnlinePhysicalObject.map.TryGetValue(source.owner.abstractPhysicalObject, out onlineVillain))
+                        if ((onlineTrueVillain.owner.isMe || onlineTrueVillain.isPending) && !onlineApo.owner.isMe) // I'm violencing a remote entity
                         {
-                            Error($"Source {source.owner} - {source.owner.abstractPhysicalObject.ID} doesn't exist in online space!");
-                            orig(self, source, directionAndMomentum, hitChunk, hitAppendage, type, damage, stunBonus);
-                            return;
+                            OnlinePhysicalObject onlineVillain = null;
+                            if (source != null && !OnlinePhysicalObject.map.TryGetValue(source.owner.abstractPhysicalObject, out onlineVillain))
+                            {
+                                Error($"Source {source.owner} - {source.owner.abstractPhysicalObject.ID} doesn't exist in online space!");
+                                orig(self, source, directionAndMomentum, hitChunk, hitAppendage, type, damage, stunBonus);
+                                return;
+                            }
+                            // Notify entity owner of violence
+                            onlineCreature.RPCCreatureViolence(onlineVillain, hitChunk?.index, hitAppendage, directionAndMomentum, type, damage, stunBonus);
+                            return; // Remote is gonna handle this
                         }
-                        // Notify entity owner of violence
-                        onlineCreature.RPCCreatureViolence(onlineVillain, hitChunk?.index, hitAppendage, directionAndMomentum, type, damage, stunBonus);
-                        return; // Remote is gonna handle this
+                        if (!onlineTrueVillain.owner.isMe) return; // Remote entity will send an event
                     }
-                    if (!onlineTrueVillain.owner.isMe) return; // Remote entity will send an event
                 }
             }
             orig(self, source, directionAndMomentum, hitChunk, hitAppendage, type, damage, stunBonus);

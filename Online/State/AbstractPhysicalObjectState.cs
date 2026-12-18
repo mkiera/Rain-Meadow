@@ -59,6 +59,7 @@ namespace RainMeadow
             }
             if (onlineObject.apo.realizedObject is PrinceBulb) return new RealizedPrinceBulbState(onlineObject);
             if (onlineObject.apo.realizedObject is JokeRifle) return new JokeRifleState(onlineObject);
+            if (onlineObject.apo.realizedObject is MoreSlugcats.EnergyCell) return new RealizedEnergyCellState(onlineObject);
             if (onlineObject.apo.realizedObject is SLOracleSwarmer) return new RealizedSLOracleSwarmerState(onlineObject);
             if (onlineObject.apo.realizedObject is OracleSwarmer) return new RealizedOracleSwarmerState(onlineObject);
             if (onlineObject.apo.realizedObject is Watcher.BoxWorm.Larva) return new RealizedFireSpriteLarva(onlineObject);
@@ -66,9 +67,8 @@ namespace RainMeadow
             if (onlineObject.apo.realizedObject is ScavengerBomb) return new RealizedScavengerBombState(onlineObject);
             if (onlineObject.apo.realizedObject is MoreSlugcats.SingularityBomb) return new RealizedSingularityBombState(onlineObject);
             if (onlineObject.apo.realizedObject is SporePlant) return new RealizedSporePlantState(onlineObject);
+            if (onlineObject.apo.realizedObject is KarmaFlower) return new RealizedKarmaFlowerState(onlineObject);
             if (onlineObject.apo.realizedObject is SlimeMold) return new RealizedSlimeMoldState(onlineObject);
-            if (onlineObject.apo.realizedObject is VultureGrub) return new RealizedVultureGrubState(onlineObject);
-            if (onlineObject.apo.realizedObject is Hazer) return new RealizedHazerState(onlineObject);
             if (onlineObject.apo.realizedObject is DangleFruit) return new RealizedDangleFruitState(onlineObject);
             if (onlineObject.apo.realizedObject is Weapon) return new RealizedWeaponState(onlineObject); // Order matters here. If your item inherits from another class, that parent class should be lower
 

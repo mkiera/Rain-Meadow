@@ -77,6 +77,7 @@ namespace RainMeadow
             new Hook(typeof(RegionGate).GetProperty("MeetRequirement").GetGetMethod(), this.RegionGate_MeetRequirement_StorySync);
 
             On.GhostHunch.Update += GhostHunch_Update;
+            On.Player.ProcessChatLog += Player_ProcessChatLog;
 
             On.RainWorldGame.Win += RainWorldGame_Win;
             On.RainWorldGame.GoToStarveScreen += RainWorldGame_GoToStarveScreen;
@@ -126,11 +127,19 @@ namespace RainMeadow
             On.VoidSea.PlayerGhosts.AddGhost += PlayerGhosts_AddGhost;
             On.VoidSea.VoidSeaScene.Update += VoidSeaScene_Update;
 
+            On.MoreSlugcats.MSCRoomSpecificScript.HR_C01RegionIntro.Update += (orig, self, eu) =>
+            {
+                // The intro selects camera position 1, which may not exist in the room the camera is leaving.
+                if (!isStoryMode(out _) || self.room.game.cameras[0].room == self.room) orig(self, eu);
+            };
+
             On.Watcher.WarpPoint.NewWorldLoaded_Room += WarpPoint_NewWorldLoaded_Room; // creature moving between WORLDS
             On.Watcher.WarpPoint.Update += Watcher_WarpPoint_Update;
             On.Watcher.WarpPoint.WarpPrecast += Watcher_WarpPoint_WarpPrecast;
             //On.Watcher.WarpPoint.PerformWarp += WarpPoint_PerformWarp;
             On.Watcher.PrinceBehavior.InitateConversation += Watcher_PrinceBehavior_InitateConversation;
+            On.SSOracleBehavior.Update += SSOracleBehavior_Update;
+            On.SSOracleBehavior.SSOracleMeetPurple.Update += SSOracleBehavior_SSOracleMeetPurple_Update;
             IL.Watcher.Barnacle.LoseShell += Watcher_Barnacle_LoseShell;
             On.Watcher.SpinningTop.SpawnWarpPoint += SpinningTop_SpawnWarpPoint;
             On.Watcher.SpinningTop.RaiseRippleLevel += SpinningTop_RaiseRippleLevel;
@@ -337,7 +346,7 @@ namespace RainMeadow
                         { // make sure they're at the same room
                             RainWorld.roomIndexToName.TryGetValue(rooms.First(), out var gateRoom);
                             RainMeadow.Debug($"ready for warp {gateRoom}!");
-                            storyGameMode.readyForTransition = StoryGameMode.ReadyForTransition.MeetRequirement;
+                            storyGameMode.MeetTransitionRequirement(regionGate: false);
                         }
                         else
                         {
@@ -684,6 +693,41 @@ namespace RainMeadow
                     self.pauseRain = false;
             }
             orig(self);
+        }
+
+        private void SSOracleBehavior_Update(On.SSOracleBehavior.orig_Update orig, SSOracleBehavior self, bool eu)
+        {
+            if (!isStoryMode(out _) || self.oracle.ID != MoreSlugcats.MoreSlugcatsEnums.OracleID.DM || self.oracle.room?.game.session is not StoryGameSession session)
+            {
+                orig(self, eu);
+                return;
+            }
+            var saveState = session.saveState;
+            bool hadMark = saveState.deathPersistentSaveData.theMark;
+            bool wasTagged = saveState.miscWorldSaveData.smPearlTagged;
+            int encounters = saveState.miscWorldSaveData.SLOracleState.playerEncounters;
+            orig(self, eu);
+            if (hadMark != saveState.deathPersistentSaveData.theMark || wasTagged != saveState.miscWorldSaveData.smPearlTagged || encounters != saveState.miscWorldSaveData.SLOracleState.playerEncounters)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.MoonSpearmasterProgress, saveState.deathPersistentSaveData.theMark, saveState.miscWorldSaveData.smPearlTagged, saveState.miscWorldSaveData.SLOracleState.playerEncounters);
+                }
+            }
+        }
+
+        private void SSOracleBehavior_SSOracleMeetPurple_Update(On.SSOracleBehavior.SSOracleMeetPurple.orig_Update orig, SSOracleBehavior.SSOracleMeetPurple self)
+        {
+            var saveData = self.oracle.room.game.GetStorySession.saveState.miscWorldSaveData;
+            bool hadMet = saveData.SSaiConversationsHad > 0;
+            orig(self);
+            if (isStoryMode(out _) && !hadMet && saveData.SSaiConversationsHad > 0)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.SpearmasterMetPebbles);
+                }
+            }
         }
 
         private void Player_ctor_SynchronizeFoodBarForActualPlayers(On.Player.orig_ctor orig, Player self, AbstractCreature creature, World world)
@@ -2404,6 +2448,21 @@ namespace RainMeadow
             {
                 if (self.ghostNumber != null)
                     OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.TriggerGhostHunch, self.ghostNumber.value);
+            }
+        }
+
+        private void Player_ProcessChatLog(On.Player.orig_ProcessChatLog orig, Player self)
+        {
+            var chatlogsRead = self.room?.game?.session is StoryGameSession session ? session.saveState.deathPersistentSaveData.chatlogsRead : null;
+            int readBefore = chatlogsRead?.Count ?? 0;
+            orig(self);
+            if (chatlogsRead is null || chatlogsRead.Count <= readBefore || !isStoryMode(out _)) return;
+            foreach (var chatlog in chatlogsRead.Skip(readBefore).ToList())
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.AddChatlogRead, chatlog.value);
+                }
             }
         }
 

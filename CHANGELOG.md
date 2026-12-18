@@ -2,6 +2,7 @@
 ## The Expedition Update!
 
 ## Arena
+- Fixed thrown frogs losing their attachment, feeding twice or missing a meal when their owner changes
 - Fixed Watcher's Amoeba applying damage while it was fading away
 - Fixed the Arena cosmetic toggle not disabling all Meadow cosmetics
 - Added the Arena cosmetic toggle from Remix into the Arena lobby menu instead for easier management
@@ -25,10 +26,25 @@
 - Fixes a few scenarios that could lead to a black screen of doom
 - Fixed Slugpups staying still while spectate menu was open with Stop Inputs While Spectating enabled
 - Fixed a LAN player being removed again and again while it was already being removed, after the host dropped
+- Fixed popcorn plants duplicating when players enter a room together, and rotten popcorn giving late-joining players a full food pip
+- Fixed a player's body staying on other players' screens after worm grass consumed it.
+- Fixed a box worm larva staying invisible and requiring two hands after a guest pulled it free
+- Fixed room-placed pomegranates being invisible to guests and impossible for them to pick up
+- Synced gameplay Remix settings to the new host when the previous lobby owner leaves
+- Fixed a spear dealing damage twice when another player owns the lizard it hits
+- Preserve the previous online save slot if a read or write fails.
+- Players joining a room now see the gravity effect of an active Rarefaction Cell.
+- Fixed vulture grubs showing no beam to players who enter the room during a signal
+- Fixed partially eaten karma flowers appearing whole to players who join later
+- Fixed LAN players dropping the host after one long frame, such as a loading hitch while joining a lobby
+- Fixed partly eaten hazers appearing whole to players joining the room
 - Fixed Firebugs, they now switch to their aggressive state correctly
 - Fixed FireEgg visuals
 - Fixed Jellyfish sometimes stunning the thrower on other player's screens causing it to appear deactivated.
 - Fixed synced ExtEnum added mid-game leading to crashes
+- Fixed a player riding on another player's back sometimes being unable to move after a pipe
+- Fixed Spearmaster needles having a different shape on other players' screens and turning dark at once instead of fading after a throw
+- Fixed a crash when a lobby error occurs during a process switch
 
 ## Expedition
 - Added Expedition! Thanks @r3nsen!
@@ -48,8 +64,10 @@
 - Fixed shelters not closing for players with multiple slugcats when one of them was dead (Jolly)
 - Fixed a starving host closing every shelter before the other players were inside
 - Fixed players losing control when swimming from Moon's heart to Bitter Aerie
+- Fixed players getting stuck in Subterranean when another Saint enters Rubicon
 - Fixed an extra food pip being awarded when a guest fills a pip with fractional food
 - Fixed the rain never coming on a new Survivor or Monk save after the host died in the tutorial rooms
+- Guests can rejoin when the group leaves a region gate before it opens.
 - Significantly cut network bandwidth, especially when playing on larger save files
 - Fixed a bug that cause pups to break gates
 - Fixed pups sending players though the walls when players find them in shelters
@@ -58,6 +76,10 @@
 - Synced pup's foodbar 
 - Fixed karma, food and cycle resetting for players still in the cycle while the host waits in a menu
 - Fixed Rivulet's heart restoration starting only for the player who used the cell, which left the other players' heart powered off on their screens
+- Fixed broadcasts a guest collects as Spearmaster not being saved, which lost them at the next cycle
+- Fixed Spearmaster's broadcast ending running only for the player who climbed the antenna, which left the other players in the cycle and the host's save without the ending
+- Fixed Moon's mark and her message on the Spearmaster pearl reaching only the player who met her, and being lost after the next sleep
+- Fixed Spearmaster's first meeting with Five Pebbles being saved only for the player who had it, so Pebbles could repeat it after the next sleep
 
 ## Meadow
 - Fixed collectibles not respawning when re-entering a region occupied by other users
