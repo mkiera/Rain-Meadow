@@ -80,6 +80,7 @@
 - Fixed Spearmaster's broadcast ending running only for the player who climbed the antenna, which left the other players in the cycle and the host's save without the ending
 - Fixed Moon's mark and her message on the Spearmaster pearl reaching only the player who met her, and being lost after the next sleep
 - Fixed Spearmaster's first meeting with Five Pebbles being saved only for the player who had it, so Pebbles could repeat it after the next sleep
+- Fixed Artificer's Metropolis ending being saved only by the player who finished it, which left the host's save and the other players without the ending
 
 ## Meadow
 - Fixed collectibles not respawning when re-entering a region occupied by other users
