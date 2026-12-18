@@ -57,6 +57,7 @@ namespace RainMeadow
 
             IL.Player.ctor += Player_ctor_NonHunterCampaignClientDisableRedsIllness;
             On.Player.ctor += Player_ctor_SynchronizeFoodBarForActualPlayers;
+            On.OverseerTutorialBehavior.Update += OverseerTutorialBehavior_Update;
 
             IL.MoreSlugcats.MSCRoomSpecificScript.DS_RIVSTARTcutscene.ctor += ClientDisableUAD;
             IL.MoreSlugcats.CutsceneArtificer.ctor += ClientDisableUAD;
@@ -671,6 +672,18 @@ namespace RainMeadow
                 }
                 StoryRPCs.PrinceSetHighestConversation(null, newValue);
             }
+        }
+
+        // The cycle 0 tutorial holds the rain at timer 2000 until Players[0] reaches SU_A43 or SU_A22, so a dead host held it for everyone
+        private void OverseerTutorialBehavior_Update(On.OverseerTutorialBehavior.orig_Update orig, OverseerTutorialBehavior self)
+        {
+            if (isStoryMode(out _) && self.pauseRain && self.room?.game is RainWorldGame game)
+            {
+                var players = game.Players;
+                if (players.Count == 0 || players[0].state.dead || players.Any(p => !p.state.dead && p.Room?.name is "SU_A43" or "SU_A22"))
+                    self.pauseRain = false;
+            }
+            orig(self);
         }
 
         private void Player_ctor_SynchronizeFoodBarForActualPlayers(On.Player.orig_ctor orig, Player self, AbstractCreature creature, World world)
