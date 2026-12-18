@@ -28,6 +28,7 @@
 - Fixed a LAN player being removed again and again while it was already being removed, after the host dropped
 - Fixed popcorn plants duplicating when players enter a room together, and rotten popcorn giving late-joining players a full food pip
 - Fixed a player's body staying on other players' screens after worm grass consumed it.
+- Fixed a box worm larva staying invisible and requiring two hands after a guest pulled it free
 - Fixed Firebugs, they now switch to their aggressive state correctly
 - Fixed FireEgg visuals
 - Fixed Jellyfish sometimes stunning the thrower on other player's screens causing it to appear deactivated.
