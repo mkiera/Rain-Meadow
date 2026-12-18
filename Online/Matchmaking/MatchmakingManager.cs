@@ -43,7 +43,8 @@ namespace RainMeadow
 
 
         public static string CLIENT_KEY = "client";
-        public static string CLIENT_VAL = "Meadow_" + RainMeadow.MeadowVersionStr;
+        // Fork builds list and join only fork lobbies, so a player on the Workshop Meadow cannot join by mistake.
+        public static string CLIENT_VAL = "Meadow_" + RainMeadow.MeadowVersionStr + "_mkiera-fork";
         public static string NAME_KEY = "name";
         public static string MODE_KEY = "mode";
         public static string MODS_KEY = "mods";
