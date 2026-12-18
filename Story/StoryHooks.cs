@@ -71,6 +71,7 @@ namespace RainMeadow
             On.MoreSlugcats.MSCRoomSpecificScript.LC_FINAL.SummonScavengers += MoreSlugcats_MSCRoomSpecificScript_LC_FINAL_SummonScavengers;
             On.MoreSlugcats.MSCRoomSpecificScript.MS_CORESTARTUPHEART.Update += MoreSlugcats_MSCRoomSpecificScript_MS_CORESTARTUPHEART_Update;
             On.MoreSlugcats.MSCRoomSpecificScript.RM_CORE_EnergyCell.Update += MoreSlugcats_MSCRoomSpecificScript_RM_CORE_EnergyCell_Update;
+            On.Player.ClassMechanicsSaint += Player_ClassMechanicsSaint;
             IL.RegionGate.Update += RegionGate_Update;
             On.RegionGate.PlayersInZone += RegionGate_PlayersInZone;
             On.RegionGate.PlayersStandingStill += RegionGate_PlayersStandingStill;
@@ -1554,6 +1555,33 @@ namespace RainMeadow
                 else
                 {
                     OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.PebblesEnergyTaken);
+                }
+            }
+        }
+
+        private void Player_ClassMechanicsSaint(On.Player.orig_ClassMechanicsSaint orig, Player self)
+        {
+            if (!isStoryMode(out _) || self.room?.game.session is not StoryGameSession session)
+            {
+                orig(self);
+                return;
+            }
+            var saveData = session.saveState.deathPersistentSaveData;
+            bool ripMoon = saveData.ripMoon, ripPebbles = saveData.ripPebbles;
+            orig(self);
+            // The karmic burst ascends Moon or Pebbles only in the game where it hit the iterator.
+            if ((saveData.ripMoon && !ripMoon) || (saveData.ripPebbles && !ripPebbles))
+            {
+                if (OnlineManager.lobby.isOwner)
+                {
+                    foreach (var player in OnlineManager.players)
+                    {
+                        if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.SaintAscendedIterators, saveData.ripMoon, saveData.ripPebbles);
+                    }
+                }
+                else
+                {
+                    OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.SaintAscendedIterators, saveData.ripMoon, saveData.ripPebbles);
                 }
             }
         }
