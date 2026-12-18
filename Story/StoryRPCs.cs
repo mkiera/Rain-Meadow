@@ -221,8 +221,30 @@ namespace RainMeadow
         [RPCMethod]
         public static void GoToSaintEnding(RPCEvent rpc)
         {
-            if (rpc != null && OnlineManager.lobby.owner != rpc.from) return;
+            if (rpc != null && !OnlineManager.lobby.isOwner && OnlineManager.lobby.owner != rpc.from) return;
+            if (rpc != null && OnlineManager.lobby.isOwner)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe && player != rpc.from) player.InvokeOnceRPC(GoToSaintEnding);
+                }
+            }
             if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+            // VoidSeaScene.SaintEndUpdate runs BeatGameMode only in the game of the player who reached the end.
+            if (RainMeadow.isStoryMode(out var story) && game.StoryCharacter == MoreSlugcats.MoreSlugcatsEnums.SlugcatStatsName.Saint
+                && !game.GetStorySession.saveState.deathPersistentSaveData.ascended)
+            {
+                bool wasApplying = story.applyingRemoteDenLocation;
+                story.applyingRemoteDenLocation = true;
+                try
+                {
+                    RainWorldGame.BeatGameMode(game, false);
+                }
+                finally
+                {
+                    story.applyingRemoteDenLocation = wasApplying;
+                }
+            }
             game.manager.statsAfterCredits = true;
             game.manager.desiredCreditsSong = "BLIZZARD";
             game.manager.RequestMainProcessSwitch(ProcessManager.ProcessID.Credits);
@@ -395,6 +417,22 @@ namespace RainMeadow
             var ghostsTalkedTo = game.GetStorySession.saveState.deathPersistentSaveData.ghostsTalkedTo;
             if (!ghostsTalkedTo.ContainsKey(ghostNumber) || ghostsTalkedTo[ghostNumber] < 1)
                 ghostsTalkedTo[ghostNumber] = 1;
+        }
+
+        [RPCMethod]
+        public static void SaintAscendedIterators(RPCEvent rpc, bool ripMoon, bool ripPebbles)
+        {
+            if (OnlineManager.lobby.isOwner)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe && player != rpc.from) player.InvokeOnceRPC(SaintAscendedIterators, ripMoon, ripPebbles);
+                }
+            }
+            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.session is StoryGameSession session)) return;
+            var saveData = session.saveState.deathPersistentSaveData;
+            if (ripMoon) saveData.ripMoon = true;
+            if (ripPebbles) saveData.ripPebbles = true;
         }
 
         [RPCMethod]
