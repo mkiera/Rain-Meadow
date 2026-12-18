@@ -33,6 +33,7 @@
 - Synced gameplay Remix settings to the new host when the previous lobby owner leaves
 - Fixed a spear dealing damage twice when another player owns the lizard it hits
 - Preserve the previous online save slot if a read or write fails.
+- Players joining a room now see the gravity effect of an active Rarefaction Cell.
 - Fixed Firebugs, they now switch to their aggressive state correctly
 - Fixed FireEgg visuals
 - Fixed Jellyfish sometimes stunning the thrower on other player's screens causing it to appear deactivated.
