@@ -2124,6 +2124,7 @@ namespace RainMeadow
                 storyGameMode.appliedSaveStateString = storyGameMode.saveStateString;
             }
 
+            WatcherProgressSync.Loaded(self.currentSaveState);
             RainMeadow.Debug($"START DENPOS save:{self.currentSaveState.denPosition} last:{storyGameMode.myLastDenPos} lobby:{storyGameMode.defaultDenPos}");
             RainMeadow.Debug($"START WARPPOS save:{self.currentSaveState.warpPointTargetAfterWarpPointSave} last:{storyGameMode.myLastWarp}");
 
@@ -2275,6 +2276,7 @@ namespace RainMeadow
                     self.warpPointTargetAfterWarpPointSave = storyGameMode.myLastWarp; // I think we should clear this on session ended to reset so incoming players arent' dropped at a portal
                 }
             }
+            if (survived) WatcherProgressSync.Flush(self);
             orig(self, game, survived, newMalnourished);
         }
 

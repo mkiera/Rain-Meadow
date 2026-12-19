@@ -44,59 +44,65 @@ namespace RainMeadow
             2 * misc.numberOfPrinceEncounters + (misc.lockedOuterRimProgressionFlag ? 1 : 0);
 
         private static SaveState? lastSave;
-        private static Progress? last;
+        private static Progress? baseline, last;
+        private static bool requestPending;
 
-        private static bool InWatcherGame(out RainWorldGame game, out SaveState save)
+        public static void Loaded(SaveState save)
         {
-            game = RWCustom.Custom.rainWorld.processManager.currentMainLoop as RainWorldGame;
-            save = null;
-            if (game is null || game.manager.upcomingProcess is not null || !RainMeadow.isStoryMode(out _)) return false;
-            if (game.session is not StoryGameSession session || game.StoryCharacter != Watcher.WatcherEnums.SlugcatStatsName.Watcher) return false;
-            save = session.saveState;
-            return save?.miscWorldSaveData?.integersWatcher is not null;
+            lastSave = null;
+            baseline = last = null;
+            if (save.saveStateNumber != Watcher.WatcherEnums.SlugcatStatsName.Watcher || save.miscWorldSaveData?.integersWatcher is null) return;
+            lastSave = save;
+            baseline = last = Progress.Of(save);
+            requestPending = !OnlineManager.lobby.isOwner;
         }
 
         public static void RainWorldGame_Update(On.RainWorldGame.orig_Update orig, RainWorldGame self)
         {
             orig(self);
-            if (OnlineManager.lobby != null) Update(self);
-        }
-
-        private static void Update(RainWorldGame self)
-        {
-            if (self.clock % 10 != 0 || !InWatcherGame(out var game, out var save) || game != self) return;
-            SendChanges(save);
-        }
-
-        private static void SendChanges(SaveState save)
-        {
-            if (save != lastSave || last is null)
+            if (OnlineManager.lobby == null || self.session is not StoryGameSession session || session.saveState != lastSave || lastSave is null) return;
+            if (requestPending && RainMeadow.isStoryMode(out var story))
             {
-                lastSave = save;
-                last = Progress.Of(save);
-                return;
+                requestPending = false;
+                OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.RequestWatcherProgress, story.campaignGeneration, lastSave.cycleNumber);
             }
+            if (self.clock % 10 == 0 || self.manager.upcomingProcess != null) Flush(lastSave);
+        }
+
+        public static void CatchUp(OnlinePlayer player, int cycle)
+        {
+            if (lastSave is null || lastSave.cycleNumber != cycle || baseline is null) return;
+            SendTo(player, cycle, Changes(baseline, Progress.Of(lastSave)));
+        }
+
+        public static void Flush(SaveState save)
+        {
+            if (save != lastSave || last is null || !RainMeadow.isStoryMode(out _)) return;
             var now = Progress.Of(save);
             var ops = Changes(last, now);
             last = now;
             if (ops.Count == 0) return;
             RainMeadow.Debug($"watcher progress changed: {string.Join(", ", ops)}");
-            Send(ops, null);
+            Send(save.cycleNumber, ops, null);
         }
 
-        private static void Send(List<string> ops, OnlinePlayer? except)
+        private static void SendTo(OnlinePlayer player, int cycle, List<string> ops)
+        {
+            if (!RainMeadow.isStoryMode(out var story)) return;
+            // The serializer writes the list length as one byte.
+            for (int i = 0; i < ops.Count; i += byte.MaxValue)
+                player.InvokeOnceRPC(StoryRPCs.WatcherProgressChanged, story.campaignGeneration, cycle,
+                    ops.GetRange(i, System.Math.Min(byte.MaxValue, ops.Count - i)));
+        }
+
+        private static void Send(int cycle, List<string> ops, OnlinePlayer? except)
         {
             if (OnlineManager.lobby.isOwner)
             {
                 foreach (var player in OnlineManager.players)
-                {
-                    if (!player.isMe && player != except) player.InvokeOnceRPC(StoryRPCs.WatcherProgressChanged, ops);
-                }
+                    if (!player.isMe && player != except) SendTo(player, cycle, ops);
             }
-            else
-            {
-                OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.WatcherProgressChanged, ops);
-            }
+            else SendTo(OnlineManager.lobby.owner, cycle, ops);
         }
 
         private static List<string> Changes(Progress from, Progress to)
@@ -139,10 +145,11 @@ namespace RainMeadow
             _ => null,
         };
 
-        public static void Apply(OnlinePlayer from, List<string> ops)
+        public static void Apply(OnlinePlayer from, int cycle, List<string> ops)
         {
-            if (!InWatcherGame(out _, out var save)) return;
-            SendChanges(save);
+            var save = RWCustom.Custom.rainWorld.progression.currentSaveState;
+            if (save is null || save != lastSave || save.cycleNumber != cycle) return;
+            Flush(save);
             var misc = save.miscWorldSaveData;
             foreach (var op in ops)
             {
@@ -182,7 +189,7 @@ namespace RainMeadow
             }
             // local changes went out above, and what arrived is not sent back
             last = Progress.Of(save);
-            if (OnlineManager.lobby.isOwner) Send(ops, from);
+            if (OnlineManager.lobby.isOwner) Send(cycle, ops, from);
         }
     }
 }

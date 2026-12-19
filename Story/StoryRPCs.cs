@@ -563,10 +563,18 @@ namespace RainMeadow
         }
 
         [RPCMethod]
-        public static void WatcherProgressChanged(RPCEvent rpc, System.Collections.Generic.List<string> ops)
+        public static void RequestWatcherProgress(RPCEvent rpc, uint generation, int cycle)
         {
+            if (!RainMeadow.isStoryMode(out var story) || generation != story.campaignGeneration) return;
+            if (OnlineManager.lobby.isOwner) WatcherProgressSync.CatchUp(rpc.from, cycle);
+        }
+
+        [RPCMethod]
+        public static void WatcherProgressChanged(RPCEvent rpc, uint generation, int cycle, System.Collections.Generic.List<string> ops)
+        {
+            if (!RainMeadow.isStoryMode(out var story) || generation != story.campaignGeneration) return;
             if (!OnlineManager.lobby.isOwner && OnlineManager.lobby.owner != rpc.from) return;
-            WatcherProgressSync.Apply(rpc.from, ops);
+            WatcherProgressSync.Apply(rpc.from, cycle, ops);
         }
 
         [RPCMethod]
