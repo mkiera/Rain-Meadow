@@ -59,6 +59,14 @@ jobs:
           mkdir -p "$work/rainmeadow-fork/plugins"
           cp -r "$work/Mod/." "$work/rainmeadow-fork/"
           cp "Mod/plugins/Rain Meadow.dll" "Mod/plugins/Rain Meadow.pdb" "$work/rainmeadow-fork/plugins/"
+          # Meadow reads capes.txt while it loads but downloads it only in the background, and the
+          # repository ignores it, so a fresh install without these two files fails to start
+          capes_hash=$(git ls-remote https://github.com/invalidunits/MeadowCosmetics16 refs/heads/master | cut -f1)
+          [[ "$capes_hash" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL --retry 3 -o "$work/rainmeadow-fork/capes.txt" \
+            "https://raw.githubusercontent.com/invalidunits/MeadowCosmetics16/$capes_hash/capes.txt"
+          [ -s "$work/rainmeadow-fork/capes.txt" ]
+          printf '%s' "$capes_hash" > "$work/rainmeadow-fork/capes_hash.txt"
           echo "$tag" > "$work/rainmeadow-fork/fork-build.txt"
           (cd "$work" && python3 -I - "$tag" <<'PY'
           import datetime, hashlib, json, os, re, sys, zipfile
