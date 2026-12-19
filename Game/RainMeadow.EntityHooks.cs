@@ -664,9 +664,9 @@ namespace RainMeadow
                 else if (warpUsed)
                 {
                     RainMeadow.Debug("getting warp point!");
-                    // The guest can finish a local warp and receive the host's ready signal after vanilla clears the callback.
+                    // Guest PerformWarp can signal ready before the host sends the callback, or after vanilla clears it.
                     if (self.specialWarpCallback == null && self.worldLoader == null && self.warpWorldLoader == null
-                        && self.currentSpecialWarp == OverWorld.SpecialWarpType.WARP_WARPPOINT) return;
+                        && isStoryMode(out _) && !OnlineManager.lobby.isOwner) return;
                     Watcher.WarpPoint warpPoint = self.specialWarpCallback as Watcher.WarpPoint ?? throw new InvalidProgrammerException("watcher warp point doesnt exist at time of loading");
 
                     Watcher.WarpPoint.WarpPointData warpData = warpPoint.overrideData ?? warpPoint.Data;
