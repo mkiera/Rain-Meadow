@@ -190,9 +190,9 @@ namespace RainMeadow
                         );
                     }
                     rainCycleData = new RainCycleData(rainCycle);
-                    // A final Watcher warp can reload WRSA while this session is still active.
-                    if (resource.world.abstractRooms is { } rooms)
-                        realizedRooms = new(rooms.Where(r => !r.firstTimeRealized).Select(r => (ushort)r.index).ToList());
+                    // Room deltas need a baseline while a final Watcher warp reloads WRSA in this active session.
+                    var rooms = resource.world.abstractRooms ?? Array.Empty<AbstractRoom>();
+                    realizedRooms = new(rooms.Where(r => !r.firstTimeRealized).Select(r => (ushort)r.index).ToList());
                 }
             }
 
