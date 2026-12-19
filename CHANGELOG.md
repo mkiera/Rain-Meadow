@@ -64,6 +64,7 @@
 
 ## Story
 - Keep shortcuts usable while the Watcher’s final sequence reloads a region
+- Bring new Watcher guests to the host’s saved warp instead of the previous shelter
 - Wait for the host’s warp destination when a guest finishes the warp animation first
 - Let Watcher guests choose a ripple egg destination without a local campaign save
 - Share the host’s Watcher campaign seed and the stable warp count so players use the same destination sequence

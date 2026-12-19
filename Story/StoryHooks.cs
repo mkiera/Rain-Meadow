@@ -2126,6 +2126,12 @@ namespace RainMeadow
             return host;
         }
 
+        private static void AdoptSavedWatcherWarp(StoryGameMode story, SaveState save)
+        {
+            if (save.saveStateNumber == Watcher.WatcherEnums.SlugcatStatsName.Watcher && string.IsNullOrEmpty(story.myLastDenPos))
+                story.myLastWarp ??= save.warpPointTargetAfterWarpPointSave;
+        }
+
         private void SaveStateHandler(PlayerProgression self, StoryGameMode storyGameMode, RainWorldGame game)
         {
             RainMeadow.Debug("story: found loaded game state");
@@ -2154,6 +2160,7 @@ namespace RainMeadow
                 hostSaveState.LoadGame(InflateJoarXML(storyGameMode.saveStateString ?? ""), game);
                 self.currentSaveState = ApplyClientSaveState(hostSaveState, self.currentSaveState);
                 storyGameMode.appliedSaveStateString = storyGameMode.saveStateString;
+                AdoptSavedWatcherWarp(storyGameMode, self.currentSaveState);
             }
 
             WatcherProgressSync.Loaded(self.currentSaveState);
