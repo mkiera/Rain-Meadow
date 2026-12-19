@@ -56,6 +56,7 @@ namespace RainMeadow
         public float maximumRippleLevel;
         public List<int> spinningTopEncounters = new();
         public uint campaignGeneration = 0;
+        public byte hostWatcherEndings;
         public string? appliedSaveStateString = null;
 
         public Dictionary<int, Vector2> hostRippleRaiser = new();

@@ -44,6 +44,7 @@
 - Updated the new Default song played in the lobby
 
 ## Story
+- Watcher: guests now use the host's Spinning Top, rot and Void Weaver endings in the host's campaign, so the final route opens for everyone after a rejoin
 - Fixed players sometimes waking up in a different shelter than the one they slept in
 - Fixed shelters not closing for players with multiple slugcats when one of them was dead (Jolly)
 - Fixed a starving host closing every shelter before the other players were inside
