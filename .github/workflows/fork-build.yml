@@ -16,6 +16,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +40,7 @@ jobs:
           dotnet build "Rain Meadow.csproj" -c Release -nologo -v q
 
       - name: Package and release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -66,7 +69,7 @@ jobs:
           with open(name, "rb") as archive:
               digest = hashlib.file_digest(archive, "sha256").hexdigest()
           now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-          builds = [{"tag": sys.argv[1], "date": now, "sha256": digest}]
+          builds = [{"tag": sys.argv[1], "date": now, "commit": os.environ["GITHUB_SHA"], "sha256": digest}]
           with open("releases.json") as source:
               for page in json.load(source):
                   for release in page:
@@ -79,7 +82,10 @@ jobs:
                           sha = asset.get("digest") or ""
                           if not re.fullmatch(r"sha256:[0-9a-f]{64}", sha):
                               raise ValueError(f"Missing SHA-256 for {tag}")
-                          builds.append({"tag": tag, "date": release["published_at"], "sha256": sha[7:]})
+                          build = {"tag": tag, "date": release["published_at"], "sha256": sha[7:]}
+                          if re.fullmatch(r"[0-9a-f]{40}", release["target_commitish"]):
+                              build["commit"] = release["target_commitish"]
+                          builds.append(build)
           builds.sort(key=lambda b: int(b["tag"][5:]), reverse=True)
           with open("meadow.json", "w") as index:
               json.dump(builds, index, indent=2)
@@ -98,5 +104,40 @@ jobs:
               git log --first-parent --format='- %s' "$prev..HEAD"
             fi
           } > "$work/notes.md"
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Meadow fork $tag" --notes-file "$work/notes.md" "$work/RainMeadow-fork.zip" "$work/meadow.json"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Meadow fork ${GITHUB_SHA::7}" --notes-file "$work/notes.md" "$work/RainMeadow-fork.zip" "$work/meadow.json"
           echo "Published $tag at $GITHUB_SHA"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  # A separate job without this repository's code, so build steps cannot read the key
+  rebuild-menagerie:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Ask Menagerie to rebuild against this build
+        env:
+          KEY: ${{ secrets.MENAGERIE_REBUILD_KEY }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEY" ]; then
+            echo "No MENAGERIE_REBUILD_KEY in this repository. Skipping."
+            exit 0
+          fi
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$KEY" > "$key"
+          unset KEY
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          remote=git@github.com:mkiera/meadow-menagerie.git
+          if git ls-remote --exit-code --tags "$remote" "refs/tags/meadow/$TAG" >/dev/null; then
+            echo "meadow/$TAG already exists."
+            exit 0
+          fi
+          git init -q menagerie
+          cd menagerie
+          git fetch -q --depth 1 "$remote" main
+          git push -q "$remote" "FETCH_HEAD:refs/tags/meadow/$TAG"
+          echo "Asked Menagerie to rebuild against $TAG"
