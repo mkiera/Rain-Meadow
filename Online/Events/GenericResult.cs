@@ -13,7 +13,8 @@
 
         public override void Process()
         {
-            (referencedEvent as ResolvableEvent)!.Resolve(this);
+            // An acknowledgement can arrive after the request was aborted during disconnect.
+            if (referencedEvent is ResolvableEvent request) request.Resolve(this);
         }
 
         public class Ok : GenericResult

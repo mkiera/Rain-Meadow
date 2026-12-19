@@ -310,7 +310,7 @@ namespace RainMeadow
                 if (!IsTakingUnmoveableObject(self, entrancePos)) {
                     orig(self, entrancePos, carriedByOther);
                     onlineCreature.enteringShortCut = false;
-                    if (room.isOwner) // proccessed, now broadcast
+                    if (room?.isOwner == true) // proccessed, now broadcast
                     {
                         onlineCreature.BroadcastRPCInRoomExceptOwners(onlineCreature.SuckedIntoShortCut, entrancePos, carriedByOther, false);
                     }              
@@ -323,13 +323,13 @@ namespace RainMeadow
                     orig(self, entrancePos, carriedByOther);
                     RainMeadow.Debug($"{onlineCreature} sucked into shortcut locally");
                     
-                    if (room.isOwner) // now broadcast
+                    if (room?.isOwner == true) // now broadcast
                     {
                         onlineCreature.BroadcastRPCInRoomExceptOwners(onlineCreature.SuckedIntoShortCut, entrancePos, carriedByOther, false);
                     }
-                    else // tell room-owner about it so it gets broadcasted
+                    else if (room?.owner is OnlinePlayer owner)
                     {
-                        room.owner.InvokeRPC(onlineCreature.SuckedIntoShortCut, entrancePos, carriedByOther, false);
+                        owner.InvokeRPC(onlineCreature.SuckedIntoShortCut, entrancePos, carriedByOther, false);
                     }
                 } else self.enteringShortCut = null;
             }
