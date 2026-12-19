@@ -57,6 +57,7 @@ namespace RainMeadow
         public List<int> spinningTopEncounters = new();
         public uint campaignGeneration = 0;
         public byte hostWatcherEndings;
+        public int hostWatcherSeed;
         public string? appliedSaveStateString = null;
 
         public Dictionary<int, Vector2> hostRippleRaiser = new();

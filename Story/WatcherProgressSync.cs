@@ -7,10 +7,10 @@ namespace RainMeadow
     // Every copy sends what changed in its own state to the host, which applies it and passes it to the others.
     public static class WatcherProgressSync
     {
-        // MiscWorldSaveData.integersWatcher slots that only grow: Void Weaver encounters (4),
+        // MiscWorldSaveData.integersWatcher slots that only grow: stable warps (3), Void Weaver encounters (4),
         // warp points sealed (8), rot spreads (9), cycle of the last Prince encounter (11), highest Prince
         // conversation (12), Prince Void Weaver dialog (13) and growth acknowledgement (14).
-        private static readonly int[] growingInts = { 4, 8, 9, 11, 12, 13, 14 };
+        private static readonly int[] growingInts = { 3, 4, 8, 9, 11, 12, 13, 14 };
 
         private class Progress
         {

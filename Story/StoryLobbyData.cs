@@ -80,6 +80,8 @@ namespace RainMeadow
             public uint campaignGeneration;
             [OnlineField]
             public byte watcherEndings;
+            [OnlineField]
+            public int watcherSeed;
 
             [OnlineField(nullable = true)]
             public MenuSaveStateState? currentMenuSaveState;
@@ -130,10 +132,13 @@ namespace RainMeadow
                 spinningTopEncounters = storyGameMode.spinningTopEncounters; // recreated and sended when an encounter is added
                 campaignGeneration = storyGameMode.campaignGeneration;
                 var hostProgression = RWCustom.Custom.rainWorld.progression?.miscProgressionData;
-                watcherEndings = currentCampaign == Watcher.WatcherEnums.SlugcatStatsName.Watcher && hostProgression?.integersWatcher != null
-                    ? RainMeadow.StoryWatcherEndings(hostProgression) : (byte)0;
-                if (watcherEndings != 0 && currentGameState?.session is StoryGameSession { finalWarpSequenceStarted: true })
-                    watcherEndings |= RainMeadow.WatcherFinalWarpActive;
+                if (currentCampaign == Watcher.WatcherEnums.SlugcatStatsName.Watcher && hostProgression?.integersWatcher != null)
+                {
+                    watcherSeed = hostProgression.watcherCampaignSeed;
+                    watcherEndings = RainMeadow.StoryWatcherEndings(hostProgression);
+                    if (currentGameState?.session is StoryGameSession { finalWarpSequenceStarted: true })
+                        watcherEndings |= RainMeadow.WatcherFinalWarpActive;
+                }
 
                 food = (currentGameState?.Players[0].state as PlayerState)?.foodInStomach ?? 0;
                 quarterfood = (currentGameState?.Players[0].state as PlayerState)?.quarterFoodPoints ?? 0;
@@ -160,6 +165,7 @@ namespace RainMeadow
                 story.spinningTopEncounters = new(spinningTopEncounters);
                 story.campaignGeneration = campaignGeneration;
                 story.hostWatcherEndings = watcherEndings;
+                story.hostWatcherSeed = watcherSeed;
 
                 // the host only fills food, karma, cycle and glow while it is in a game, in a menu they are defaults
                 if (currentGameState is not null && isInGame)

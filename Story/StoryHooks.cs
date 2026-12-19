@@ -35,6 +35,15 @@ namespace RainMeadow
             On.Menu.KarmaLadderScreen.Singal += KarmaLadderScreen_Singal;
             On.HUD.KarmaMeter.RippleSymbolSprite += HUD_KarmaMeter_RippleSymbolSprite;
             StoryWatcherEndingHooks();
+            var seed = typeof(PlayerProgression.MiscProgressionData).GetProperty(nameof(PlayerProgression.MiscProgressionData.watcherCampaignSeed));
+            new Hook(seed.GetGetMethod(), (Func<PlayerProgression.MiscProgressionData, int> orig, PlayerProgression.MiscProgressionData self) =>
+            {
+                if (isStoryMode(out var story) && !OnlineManager.lobby.isOwner && story.hostWatcherSeed != 0
+                    && story.currentCampaign == Watcher.WatcherEnums.SlugcatStatsName.Watcher
+                    && Custom.rainWorld?.processManager?.currentMainLoop is RainWorldGame { session: StoryGameSession })
+                    return story.hostWatcherSeed;
+                return orig(self);
+            });
 
             On.Menu.SleepAndDeathScreen.AddPassageButton += SleepAndDeathScreen_AddPassageButton;
             On.Menu.SleepAndDeathScreen.GetDataFromGame += SleepAndDeathScreen_GetDataFromGame;
@@ -2113,6 +2122,9 @@ namespace RainMeadow
                         if (!hostEncounters.Contains(encounter)) hostEncounters.Add(encounter);
                     }
                 }
+                // A creature-only lobby has no Player to choose the initial Watcher seed.
+                if (self.currentSaveState.saveStateNumber == Watcher.WatcherEnums.SlugcatStatsName.Watcher && self.miscProgressionData.watcherCampaignSeed == 0)
+                    self.miscProgressionData.watcherCampaignSeed = UnityEngine.Random.Range(1, 100000);
                 storyGameMode.saveStateString = SaveStateToString(self.currentSaveState);
             }
             else

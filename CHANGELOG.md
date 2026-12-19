@@ -62,6 +62,7 @@
 - Updated the new Default song played in the lobby
 
 ## Story
+- Share the host’s Watcher campaign seed and the stable warp count so players use the same destination sequence
 - Watcher: guests now use the host's Spinning Top, rot and Void Weaver endings in the host's campaign, so the final route opens for everyone after a rejoin
 - Fixed living moths appearing dead to other players
 - Fixed players sometimes waking up in a different shelter than the one they slept in
