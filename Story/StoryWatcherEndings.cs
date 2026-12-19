@@ -9,6 +9,7 @@ namespace RainMeadow
         public const byte WatcherEndingSpinningTop = 1, WatcherEndingSentientRot = 2, WatcherEndingVoidWeaver = 4, WatcherEndingsKnown = 0x80;
 
         private static Lobby? watcherEndingsEarnedLobby;
+        private static uint watcherEndingsEarnedGeneration;
         private static byte watcherEndingsEarned;
 
         private void StoryWatcherEndingHooks()
@@ -37,12 +38,14 @@ namespace RainMeadow
             });
         }
 
-        // An ending the guest earns during this lobby counts even before the host's flags catch up.
+        // An ending the guest earns in this lobby's current campaign counts even before the host's flags catch up.
         private static byte EarnedWatcherEndings()
         {
-            if (watcherEndingsEarnedLobby != OnlineManager.lobby)
+            uint generation = isStoryMode(out var story) ? story.campaignGeneration : 0;
+            if (watcherEndingsEarnedLobby != OnlineManager.lobby || watcherEndingsEarnedGeneration != generation)
             {
                 watcherEndingsEarnedLobby = OnlineManager.lobby;
+                watcherEndingsEarnedGeneration = generation;
                 watcherEndingsEarned = 0;
             }
             return watcherEndingsEarned;
