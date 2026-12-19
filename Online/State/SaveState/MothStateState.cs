@@ -18,7 +18,7 @@ namespace RainMeadow
 
         public MothStateState() {}
 
-        public MothStateState(OnlineCreature onlineCreature)
+        public MothStateState(OnlineCreature onlineCreature) : base(onlineCreature)
         {
             var abstractCreature = (AbstractCreature)onlineCreature.apo;
             var state = (BigMoth.BigMothState)abstractCreature.state;

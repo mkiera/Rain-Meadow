@@ -62,6 +62,7 @@
 
 ## Story
 - Watcher: guests now use the host's Spinning Top, rot and Void Weaver endings in the host's campaign, so the final route opens for everyone after a rejoin
+- Fixed living moths appearing dead to other players
 - Fixed players sometimes waking up in a different shelter than the one they slept in
 - Fixed Watcher's Spinning Top, rot, Void Weaver and Ascension endings reaching only the player who finished them
 - Fixed Watcher progress made by one player, such as found warp points and Void Weaver and Prince encounters, not reaching the others or the saved game
