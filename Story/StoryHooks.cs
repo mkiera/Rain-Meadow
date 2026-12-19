@@ -131,6 +131,7 @@ namespace RainMeadow
             //On.Watcher.WarpPoint.PerformWarp += WarpPoint_PerformWarp;
             On.Watcher.PrinceBehavior.InitateConversation += Watcher_PrinceBehavior_InitateConversation;
             On.ProcessManager.RequestMainProcessSwitch_ProcessID += ProcessManager_RequestMainProcessSwitch_WatcherEnding;
+            On.RainWorldGame.BeatGameMode += RainWorldGame_BeatGameMode_WatcherAscension;
             IL.Watcher.Barnacle.LoseShell += Watcher_Barnacle_LoseShell;
             On.Watcher.SpinningTop.SpawnWarpPoint += SpinningTop_SpawnWarpPoint;
             On.Watcher.SpinningTop.RaiseRippleLevel += SpinningTop_RaiseRippleLevel;
@@ -679,6 +680,28 @@ namespace RainMeadow
                 }
             }
             orig(self, ID);
+        }
+
+        private void RainWorldGame_BeatGameMode_WatcherAscension(On.RainWorldGame.orig_BeatGameMode orig, RainWorldGame game, bool standardVoidSea)
+        {
+            orig(game, standardVoidSea);
+            // EndCredits records the Ascension ending during the in-game credits of the player who dove into the void sea.
+            if (!standardVoidSea && RPCEvent.currentRPCEvent is null && game.creditsRoll != null && isStoryMode(out _)
+                && game.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher
+                && game.rainWorld.progression.miscProgressionData.watcherEndingID == 4)
+            {
+                if (OnlineManager.lobby.isOwner)
+                {
+                    foreach (var player in OnlineManager.players)
+                    {
+                        if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.GoToWatcherAscension);
+                    }
+                }
+                else
+                {
+                    OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.GoToWatcherAscension);
+                }
+            }
         }
 
         public void Watcher_PrinceBehavior_InitateConversation(On.Watcher.PrinceBehavior.orig_InitateConversation orig, Watcher.PrinceBehavior self)

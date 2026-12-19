@@ -75,6 +75,39 @@ namespace RainMeadow
         }
 
         [RPCMethod]
+        public static void GoToWatcherAscension(RPCEvent rpc)
+        {
+            if (rpc != null && !OnlineManager.lobby.isOwner && OnlineManager.lobby.owner != rpc.from) return;
+            if (rpc != null && OnlineManager.lobby.isOwner)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe && player != rpc.from) player.InvokeOnceRPC(GoToWatcherAscension);
+                }
+            }
+            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+            // A player who dives too gets the ending from their own in-game credits.
+            if (game.creditsRoll != null) return;
+            // The in-game credits after the void sea dive run BeatGameMode only in the game of the player who dove.
+            game.manager.statsAfterCredits = true;
+            game.rainWorld.progression.miscProgressionData.watcherEndingID = 4;
+            if (RainMeadow.isStoryMode(out var story) && game.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher)
+            {
+                bool wasApplying = story.applyingRemoteDenLocation;
+                story.applyingRemoteDenLocation = true;
+                try
+                {
+                    RainWorldGame.BeatGameMode(game, false);
+                }
+                finally
+                {
+                    story.applyingRemoteDenLocation = wasApplying;
+                }
+            }
+            game.manager.RequestMainProcessSwitch(ProcessManager.ProcessID.Credits);
+        }
+
+        [RPCMethod]
         public static void ChangeFood(short amt)
         {
             if (RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game)
