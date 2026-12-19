@@ -66,7 +66,7 @@ jobs:
           with open(name, "rb") as archive:
               digest = hashlib.file_digest(archive, "sha256").hexdigest()
           now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-          builds = [{"tag": sys.argv[1], "date": now, "sha256": digest}]
+          builds = [{"tag": sys.argv[1], "date": now, "commit": os.environ["GITHUB_SHA"], "sha256": digest}]
           with open("releases.json") as source:
               for page in json.load(source):
                   for release in page:
@@ -79,7 +79,10 @@ jobs:
                           sha = asset.get("digest") or ""
                           if not re.fullmatch(r"sha256:[0-9a-f]{64}", sha):
                               raise ValueError(f"Missing SHA-256 for {tag}")
-                          builds.append({"tag": tag, "date": release["published_at"], "sha256": sha[7:]})
+                          build = {"tag": tag, "date": release["published_at"], "sha256": sha[7:]}
+                          if re.fullmatch(r"[0-9a-f]{40}", release["target_commitish"]):
+                              build["commit"] = release["target_commitish"]
+                          builds.append(build)
           builds.sort(key=lambda b: int(b["tag"][5:]), reverse=True)
           with open("meadow.json", "w") as index:
               json.dump(builds, index, indent=2)
@@ -98,5 +101,5 @@ jobs:
               git log --first-parent --format='- %s' "$prev..HEAD"
             fi
           } > "$work/notes.md"
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Meadow fork $tag" --notes-file "$work/notes.md" "$work/RainMeadow-fork.zip" "$work/meadow.json"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Meadow fork ${GITHUB_SHA::7}" --notes-file "$work/notes.md" "$work/RainMeadow-fork.zip" "$work/meadow.json"
           echo "Published $tag at $GITHUB_SHA"
