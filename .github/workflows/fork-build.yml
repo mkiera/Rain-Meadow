@@ -42,20 +42,52 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' | sed -n 's/^fork-\([0-9]\+\)$/\1/p' | sort -n | tail -1)
-          tag="fork-$(( ${last:-0} + 1 ))"
           work=$(mktemp -d)
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$work/releases.json"
+          last=$(python3 -I - "$work/releases.json" <<'PY'
+          import json, re, sys
+          with open(sys.argv[1]) as source:
+              tags = [r["tag_name"] for page in json.load(source) for r in page]
+          print(max((int(t[5:]) for t in tags if re.fullmatch(r"fork-[0-9]+", t)), default=0))
+          PY
+          )
+          tag="fork-$((last + 1))"
           git archive HEAD Mod | tar -x -C "$work"
           mkdir -p "$work/rainmeadow-fork/plugins"
           cp -r "$work/Mod/." "$work/rainmeadow-fork/"
           cp "Mod/plugins/Rain Meadow.dll" "Mod/plugins/Rain Meadow.pdb" "$work/rainmeadow-fork/plugins/"
           echo "$tag" > "$work/rainmeadow-fork/fork-build.txt"
-          (cd "$work" && python3 -I -c 'import os, zipfile
-          with zipfile.ZipFile("RainMeadow-fork.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+          (cd "$work" && python3 -I - "$tag" <<'PY'
+          import datetime, hashlib, json, os, re, sys, zipfile
+          name = "RainMeadow-fork.zip"
+          with zipfile.ZipFile(name, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
               for d, _, fs in os.walk("rainmeadow-fork"):
-                  for f in sorted(fs): z.write(os.path.join(d, f))')
+                  for f in sorted(fs): z.write(os.path.join(d, f))
+          with open(name, "rb") as archive:
+              digest = hashlib.file_digest(archive, "sha256").hexdigest()
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          builds = [{"tag": sys.argv[1], "date": now, "sha256": digest}]
+          with open("releases.json") as source:
+              for page in json.load(source):
+                  for release in page:
+                      tag = release["tag_name"]
+                      if release["draft"] or not re.fullmatch(r"fork-[0-9]+", tag):
+                          continue
+                      for asset in release["assets"]:
+                          if asset["name"] != name:
+                              continue
+                          sha = asset.get("digest") or ""
+                          if not re.fullmatch(r"sha256:[0-9a-f]{64}", sha):
+                              raise ValueError(f"Missing SHA-256 for {tag}")
+                          builds.append({"tag": tag, "date": release["published_at"], "sha256": sha[7:]})
+          builds.sort(key=lambda b: int(b["tag"][5:]), reverse=True)
+          with open("meadow.json", "w") as index:
+              json.dump(builds, index, indent=2)
+              index.write("\n")
+          PY
+          )
           prev=""
-          if [ -n "${last:-}" ]; then
+          if [ "$last" -gt 0 ]; then
             prev=$(gh release view "fork-$last" -R "$GITHUB_REPOSITORY" --json targetCommitish -q .targetCommitish)
           fi
           {
@@ -66,5 +98,5 @@ jobs:
               git log --first-parent --format='- %s' "$prev..HEAD"
             fi
           } > "$work/notes.md"
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Meadow fork $tag" --notes-file "$work/notes.md" "$work/RainMeadow-fork.zip"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Meadow fork $tag" --notes-file "$work/notes.md" "$work/RainMeadow-fork.zip" "$work/meadow.json"
           echo "Published $tag at $GITHUB_SHA"
