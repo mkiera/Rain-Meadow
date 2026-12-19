@@ -45,6 +45,7 @@
 
 ## Story
 - Fixed players sometimes waking up in a different shelter than the one they slept in
+- Fixed Watcher's Spinning Top, rot and Void Weaver endings reaching only the player who finished them
 - Fixed shelters not closing for players with multiple slugcats when one of them was dead (Jolly)
 - Fixed a starving host closing every shelter before the other players were inside
 - Fixed players losing control when swimming from Moon's heart to Bitter Aerie
