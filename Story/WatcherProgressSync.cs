@@ -1,0 +1,177 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RainMeadow
+{
+    // Watcher progress lives in each player's own save state, and only the host's is saved for the lobby.
+    // Every copy sends what changed in its own state to the host, which applies it and passes it to the others.
+    public static class WatcherProgressSync
+    {
+        // MiscWorldSaveData.integersWatcher slots that only grow: Void Weaver encounters (4), Prince encounters (6),
+        // warp points sealed (8), rot spreads (9), cycle of the last Prince encounter (11), highest Prince
+        // conversation (12), Prince Void Weaver dialog (13) and growth acknowledgement (14).
+        private static readonly int[] growingInts = { 4, 6, 8, 9, 11, 12, 13, 14 };
+
+        private class Progress
+        {
+            public int[] ints = new int[growingInts.Length];
+            public bool lockedOuterRim, visitedShop, sawVoidBath;
+            public List<string> rot = new(), rotSpread = new(), sealedByAbility = new(), sealedByVoidWeaver = new();
+            public Dictionary<string, string> warps = new();
+
+            public static Progress Of(SaveState save)
+            {
+                var misc = save.miscWorldSaveData;
+                var p = new Progress
+                {
+                    lockedOuterRim = misc.lockedOuterRimProgressionFlag,
+                    visitedShop = misc.visitedShopRoom,
+                    sawVoidBath = save.deathPersistentSaveData.sawVoidBathSlideshow,
+                    rot = new(misc.regionsInfectedBySentientRot),
+                    rotSpread = new(misc.regionsInfectedBySentientRotSpread),
+                    sealedByAbility = new(misc.roomsSealedByWeaverAbility),
+                    sealedByVoidWeaver = new(misc.roomsSealedByVoidWeaver),
+                    warps = new(misc.discoveredWarpPoints),
+                };
+                for (int i = 0; i < growingInts.Length; i++) p.ints[i] = misc.integersWatcher[growingInts[i]];
+                return p;
+            }
+        }
+
+        private static SaveState? lastSave;
+        private static Progress? last;
+
+        private static bool InWatcherGame(out RainWorldGame game, out SaveState save)
+        {
+            game = RWCustom.Custom.rainWorld.processManager.currentMainLoop as RainWorldGame;
+            save = null;
+            if (game is null || game.manager.upcomingProcess is not null || !RainMeadow.isStoryMode(out _)) return false;
+            if (game.session is not StoryGameSession session || game.StoryCharacter != Watcher.WatcherEnums.SlugcatStatsName.Watcher) return false;
+            save = session.saveState;
+            return save?.miscWorldSaveData?.integersWatcher is not null;
+        }
+
+        public static void RainWorldGame_Update(On.RainWorldGame.orig_Update orig, RainWorldGame self)
+        {
+            orig(self);
+            if (OnlineManager.lobby != null) Update(self);
+        }
+
+        private static void Update(RainWorldGame self)
+        {
+            if (self.clock % 10 != 0 || !InWatcherGame(out var game, out var save) || game != self) return;
+            SendChanges(save);
+        }
+
+        private static void SendChanges(SaveState save)
+        {
+            if (save != lastSave || last is null)
+            {
+                lastSave = save;
+                last = Progress.Of(save);
+                return;
+            }
+            var now = Progress.Of(save);
+            var ops = Changes(last, now);
+            last = now;
+            if (ops.Count == 0) return;
+            RainMeadow.Debug($"watcher progress changed: {string.Join(", ", ops)}");
+            Send(ops, null);
+        }
+
+        private static void Send(List<string> ops, OnlinePlayer? except)
+        {
+            if (OnlineManager.lobby.isOwner)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe && player != except) player.InvokeOnceRPC(StoryRPCs.WatcherProgressChanged, ops);
+                }
+            }
+            else
+            {
+                OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.WatcherProgressChanged, ops);
+            }
+        }
+
+        private static List<string> Changes(Progress from, Progress to)
+        {
+            var ops = new List<string>();
+            for (int i = 0; i < growingInts.Length; i++)
+            {
+                if (to.ints[i] > from.ints[i]) ops.Add($"int\t{growingInts[i]}\t{to.ints[i]}");
+            }
+            if (to.lockedOuterRim != from.lockedOuterRim) ops.Add($"bool\tlockedOuterRim\t{(to.lockedOuterRim ? 1 : 0)}");
+            if (to.visitedShop != from.visitedShop) ops.Add($"bool\tvisitedShop\t{(to.visitedShop ? 1 : 0)}");
+            if (to.sawVoidBath != from.sawVoidBath) ops.Add($"bool\tsawVoidBath\t{(to.sawVoidBath ? 1 : 0)}");
+            ListChanges(ops, "rot", from.rot, to.rot);
+            ListChanges(ops, "rotSpread", from.rotSpread, to.rotSpread);
+            ListChanges(ops, "sealedByAbility", from.sealedByAbility, to.sealedByAbility);
+            ListChanges(ops, "sealedByVoidWeaver", from.sealedByVoidWeaver, to.sealedByVoidWeaver);
+            foreach (var kv in to.warps)
+            {
+                if (!from.warps.TryGetValue(kv.Key, out var old) || old != kv.Value) ops.Add($"warp+\t{kv.Key}\t{kv.Value}");
+            }
+            foreach (var key in from.warps.Keys)
+            {
+                if (!to.warps.ContainsKey(key)) ops.Add($"warp-\t{key}\t");
+            }
+            return ops;
+        }
+
+        private static void ListChanges(List<string> ops, string name, List<string> from, List<string> to)
+        {
+            foreach (var item in to.Except(from)) ops.Add($"add\t{name}\t{item}");
+            foreach (var item in from.Except(to)) ops.Add($"remove\t{name}\t{item}");
+        }
+
+        private static List<string>? ListNamed(SaveState save, string name) => name switch
+        {
+            "rot" => save.miscWorldSaveData.regionsInfectedBySentientRot,
+            "rotSpread" => save.miscWorldSaveData.regionsInfectedBySentientRotSpread,
+            "sealedByAbility" => save.miscWorldSaveData.roomsSealedByWeaverAbility,
+            "sealedByVoidWeaver" => save.miscWorldSaveData.roomsSealedByVoidWeaver,
+            _ => null,
+        };
+
+        public static void Apply(OnlinePlayer from, List<string> ops)
+        {
+            if (!InWatcherGame(out _, out var save)) return;
+            SendChanges(save);
+            var misc = save.miscWorldSaveData;
+            foreach (var op in ops)
+            {
+                var parts = op.Split('\t');
+                if (parts.Length != 3) continue;
+                switch (parts[0])
+                {
+                    case "int":
+                        if (int.TryParse(parts[1], out int slot) && growingInts.Contains(slot) && int.TryParse(parts[2], out int value) && value > misc.integersWatcher[slot])
+                            misc.integersWatcher[slot] = value;
+                        break;
+                    case "bool":
+                        bool on = parts[2] == "1";
+                        if (parts[1] == "lockedOuterRim") misc.lockedOuterRimProgressionFlag = on;
+                        else if (parts[1] == "visitedShop") misc.visitedShopRoom = on;
+                        else if (parts[1] == "sawVoidBath") save.deathPersistentSaveData.sawVoidBathSlideshow = on;
+                        break;
+                    case "add":
+                        if (ListNamed(save, parts[1]) is List<string> addTo && !addTo.Contains(parts[2])) addTo.Add(parts[2]);
+                        break;
+                    case "remove":
+                        ListNamed(save, parts[1])?.Remove(parts[2]);
+                        break;
+                    case "warp+":
+                        misc.discoveredWarpPoints[parts[1]] = parts[2];
+                        break;
+                    case "warp-":
+                        misc.discoveredWarpPoints.Remove(parts[1]);
+                        break;
+                }
+            }
+            // local changes went out above, and what arrived is not sent back
+            last = Progress.Of(save);
+            if (OnlineManager.lobby.isOwner) Send(ops, from);
+        }
+    }
+}

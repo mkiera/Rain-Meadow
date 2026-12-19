@@ -145,6 +145,7 @@ namespace RainMeadow
             On.SSOracleBehavior.SSOracleMeetPurple.Update += SSOracleBehavior_SSOracleMeetPurple_Update;
             On.ProcessManager.RequestMainProcessSwitch_ProcessID += ProcessManager_RequestMainProcessSwitch_WatcherEnding;
             On.RainWorldGame.BeatGameMode += RainWorldGame_BeatGameMode_WatcherAscension;
+            On.RainWorldGame.Update += WatcherProgressSync.RainWorldGame_Update;
             IL.Watcher.Barnacle.LoseShell += Watcher_Barnacle_LoseShell;
             On.Watcher.SpinningTop.SpawnWarpPoint += SpinningTop_SpawnWarpPoint;
             On.Watcher.SpinningTop.RaiseRippleLevel += SpinningTop_RaiseRippleLevel;

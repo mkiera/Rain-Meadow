@@ -64,6 +64,7 @@
 - Watcher: guests now use the host's Spinning Top, rot and Void Weaver endings in the host's campaign, so the final route opens for everyone after a rejoin
 - Fixed players sometimes waking up in a different shelter than the one they slept in
 - Fixed Watcher's Spinning Top, rot, Void Weaver and Ascension endings reaching only the player who finished them
+- Fixed Watcher progress made by one player, such as found warp points and Void Weaver and Prince encounters, not reaching the others or the saved game
 - Fixed shelters not closing for players with multiple slugcats when one of them was dead (Jolly)
 - Fixed a starving host closing every shelter before the other players were inside
 - Fixed players losing control when swimming from Moon's heart to Bitter Aerie
