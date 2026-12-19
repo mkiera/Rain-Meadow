@@ -23,6 +23,7 @@
 - Fixed an issue with death messages where the attributed kill was incorrect ("X was slain by Z")
 
 ## Engine
+- Ignore remote creature destinations outside the current region during world changes
 - Reject late ownership requests for objects that have left the world to prevent errors during transitions
 - Fixes a few scenarios that could lead to a black screen of doom
 - Fixed Slugpups staying still while spectate menu was open with Stop Inputs While Spectating enabled
