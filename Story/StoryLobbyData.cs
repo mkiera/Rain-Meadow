@@ -132,6 +132,8 @@ namespace RainMeadow
                 var hostProgression = RWCustom.Custom.rainWorld.progression?.miscProgressionData;
                 watcherEndings = currentCampaign == Watcher.WatcherEnums.SlugcatStatsName.Watcher && hostProgression?.integersWatcher != null
                     ? RainMeadow.StoryWatcherEndings(hostProgression) : (byte)0;
+                if (watcherEndings != 0 && currentGameState?.session is StoryGameSession { finalWarpSequenceStarted: true })
+                    watcherEndings |= RainMeadow.WatcherFinalWarpActive;
 
                 food = (currentGameState?.Players[0].state as PlayerState)?.foodInStomach ?? 0;
                 quarterfood = (currentGameState?.Players[0].state as PlayerState)?.quarterFoodPoints ?? 0;
@@ -195,6 +197,9 @@ namespace RainMeadow
                 {
                     if (isInGame)
                     {
+                        // A guest may join after the initial warp. A stale host frame must not cancel a local start.
+                        if ((watcherEndings & RainMeadow.WatcherFinalWarpActive) != 0 && currentGameState.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher)
+                            storySession.finalWarpSequenceStarted = true;
                         storySession.saveState.cycleNumber = cycleNumber;
                         storySession.saveState.deathPersistentSaveData.karma = karma;
                         storySession.saveState.deathPersistentSaveData.karmaCap = karmaCap;

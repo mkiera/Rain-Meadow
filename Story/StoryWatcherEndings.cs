@@ -6,7 +6,8 @@ namespace RainMeadow
     public partial class RainMeadow
     {
         // Bits of StoryLobbyData.watcherEndings. Known marks that the host has sent its flags.
-        public const byte WatcherEndingSpinningTop = 1, WatcherEndingSentientRot = 2, WatcherEndingVoidWeaver = 4, WatcherEndingsKnown = 0x80;
+        public const byte WatcherEndingSpinningTop = 1, WatcherEndingSentientRot = 2, WatcherEndingVoidWeaver = 4;
+        public const byte WatcherEndingAscension = 8, WatcherFinalWarpActive = 16, WatcherEndingsKnown = 0x80;
 
         private static Lobby? watcherEndingsEarnedLobby;
         private static uint watcherEndingsEarnedGeneration;
@@ -18,6 +19,7 @@ namespace RainMeadow
             HookWatcherEnding(t, nameof(PlayerProgression.MiscProgressionData.beaten_Watcher_SpinningTop), WatcherEndingSpinningTop);
             HookWatcherEnding(t, nameof(PlayerProgression.MiscProgressionData.beaten_Watcher_SentientRot), WatcherEndingSentientRot);
             HookWatcherEnding(t, nameof(PlayerProgression.MiscProgressionData.beaten_Watcher_VoidWeaver), WatcherEndingVoidWeaver);
+            HookWatcherEnding(t, nameof(PlayerProgression.MiscProgressionData.beaten_Watcher_Ascension), WatcherEndingAscension);
         }
 
         private static void HookWatcherEnding(Type t, string name, byte bit)
@@ -59,7 +61,8 @@ namespace RainMeadow
             return (byte)(WatcherEndingsKnown
                 | (data.integersWatcher[2] == 1 ? WatcherEndingSpinningTop : 0)
                 | (data.integersWatcher[3] == 1 ? WatcherEndingSentientRot : 0)
-                | (data.integersWatcher[4] == 1 ? WatcherEndingVoidWeaver : 0));
+                | (data.integersWatcher[4] == 1 ? WatcherEndingVoidWeaver : 0)
+                | (data.integersWatcher[9] == 1 ? WatcherEndingAscension : 0));
         }
 
         private static bool HostWatcherEndings(out byte endings)
