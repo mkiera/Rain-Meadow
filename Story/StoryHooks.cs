@@ -40,7 +40,8 @@ namespace RainMeadow
             {
                 if (isStoryMode(out var story) && !OnlineManager.lobby.isOwner && story.hostWatcherSeed != 0
                     && story.currentCampaign == Watcher.WatcherEnums.SlugcatStatsName.Watcher
-                    && Custom.rainWorld?.processManager?.currentMainLoop is RainWorldGame { session: StoryGameSession })
+                    && Custom.rainWorld?.processManager?.currentMainLoop is RainWorldGame { session: StoryGameSession }
+                        or Menu.FastTravelScreen { IsWarpFastTravelScreen: true })
                     return story.hostWatcherSeed;
                 return orig(self);
             });
@@ -48,6 +49,7 @@ namespace RainMeadow
             On.Menu.SleepAndDeathScreen.AddPassageButton += SleepAndDeathScreen_AddPassageButton;
             On.Menu.SleepAndDeathScreen.GetDataFromGame += SleepAndDeathScreen_GetDataFromGame;
             On.Menu.CustomEndGameScreen.GetDataFromSleepScreen += CustomEndGameScreen_GetDataFromSleepScreen;
+            On.RainWorldGame.CommunicateWithUpcomingProcess += PrepareWatcherWarpMap;
             On.Menu.FastTravelScreen.ctor += FastTravelScreen_ctor;
             IL.Menu.FastTravelScreen.ctor += FastTravelScreen_ctor_ClientDontFilterRegions;
             On.Menu.FastTravelScreen.StepRegion += FastTravelScreen_StepRegion;
@@ -1913,10 +1915,23 @@ namespace RainMeadow
             orig(self, endGameID);
         }
 
+        private void PrepareWatcherWarpMap(On.RainWorldGame.orig_CommunicateWithUpcomingProcess orig, RainWorldGame game, MainLoopProcess next)
+        {
+            // Vanilla skips the map for guests without a local save, then immediately writes its currentPlayerRegion.
+            if (next is Menu.FastTravelScreen { IsWarpFastTravelScreen: true } screen && isStoryMode(out _)
+                && game.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher && screen.mapData?.discoveredWarpRegions == null)
+            {
+                screen.mapData = new HUD.Map.MapData(null, game.rainWorld) { regionName = game.overWorld.activeWorld.name };
+                screen.mapData.InitWarpData(game.GetStorySession.saveState);
+                screen.warpPointModeAvailable = screen.mapData.discoveredWarpRegions.Count > 0;
+            }
+            orig(game, next);
+        }
+
         private void FastTravelScreen_ctor(On.Menu.FastTravelScreen.orig_ctor orig, Menu.FastTravelScreen self, ProcessManager manager, ProcessManager.ProcessID ID)
         {
             orig(self, manager, ID);
-            if (isStoryMode(out _) && !OnlineManager.lobby.isOwner)
+            if (!self.IsWarpFastTravelScreen && isStoryMode(out _) && !OnlineManager.lobby.isOwner)
             {
                 StoryMenuHelpers.RemoveMenuObjects(self.mapButtonPrompt, self.prevButton, self.nextButton, self.chooseButton, self.buttonInstruction);
             }
@@ -1944,7 +1959,7 @@ namespace RainMeadow
 
         private void FastTravelScreen_StepRegion(On.Menu.FastTravelScreen.orig_StepRegion orig, Menu.FastTravelScreen self, int change)
         {
-            if (isStoryMode(out _) && !OnlineManager.lobby.isOwner) return;
+            if (!self.IsWarpFastTravelScreen && isStoryMode(out _) && !OnlineManager.lobby.isOwner) return;
             orig(self, change);
         }
 
@@ -1952,7 +1967,7 @@ namespace RainMeadow
 
         private void FastTravelScreen_InitiateRegionSwitch(On.Menu.FastTravelScreen.orig_InitiateRegionSwitch orig, Menu.FastTravelScreen self, int switchToRegion)
         {
-            if (isStoryMode(out var storyGameMode) && !OnlineManager.lobby.isOwner)
+            if (!self.IsWarpFastTravelScreen && isStoryMode(out var storyGameMode) && !OnlineManager.lobby.isOwner)
             {
                 if (storyGameMode.region is not (null or ""))
                     switchToRegion = RegionAcronymToIndexForFastTravelScreen(self, storyGameMode.region);
@@ -1963,6 +1978,11 @@ namespace RainMeadow
 
         private void FastTravelScreen_Update(On.Menu.FastTravelScreen.orig_Update orig, Menu.FastTravelScreen self)
         {
+            if (self.IsWarpFastTravelScreen)
+            {
+                orig(self);
+                return;
+            }
             if (isStoryMode(out var storyGameMode) && !OnlineManager.lobby.isOwner && storyGameMode.region is not (null or ""))
             {
                 var hostCurrentRegion = RegionAcronymToIndexForFastTravelScreen(self, storyGameMode.region);
@@ -1995,7 +2015,7 @@ namespace RainMeadow
 
         private void FastTravelScreen_Singal_ClientLoadGameNormally(On.Menu.FastTravelScreen.orig_Singal orig, Menu.FastTravelScreen self, Menu.MenuObject sender, string message)
         {
-            if (isStoryMode(out _) && !OnlineManager.lobby.isOwner)
+            if (!self.IsWarpFastTravelScreen && isStoryMode(out _) && !OnlineManager.lobby.isOwner)
             {
                 if (message == "HOLD TO START")
                 {
