@@ -72,7 +72,7 @@ namespace RainMeadow
             // A destination from the previous region can arrive while the creature's pathfinder is changing worlds.
             if (abstractCreature.abstractAI is AbstractCreatureAI absAi
                 && (destination.room != absAi.destination.room || destination.abstractNode != absAi.destination.abstractNode)
-                && abstractCreature.world?.GetAbstractRoom(destination) != null
+                && abstractCreature.world?.abstractRooms != null && abstractCreature.world.GetAbstractRoom(destination) != null
                 && (absAi.RealAI?.pathFinder is not PathFinder path || path.world == abstractCreature.world))
             {
                 absAi.SetDestinationNoPathing(destination, migrate: true);
