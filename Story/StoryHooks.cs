@@ -142,6 +142,8 @@ namespace RainMeadow
             On.Watcher.PrinceBehavior.InitateConversation += Watcher_PrinceBehavior_InitateConversation;
             On.SSOracleBehavior.Update += SSOracleBehavior_Update;
             On.SSOracleBehavior.SSOracleMeetPurple.Update += SSOracleBehavior_SSOracleMeetPurple_Update;
+            On.ProcessManager.RequestMainProcessSwitch_ProcessID += ProcessManager_RequestMainProcessSwitch_WatcherEnding;
+            On.RainWorldGame.BeatGameMode += RainWorldGame_BeatGameMode_WatcherAscension;
             IL.Watcher.Barnacle.LoseShell += Watcher_Barnacle_LoseShell;
             On.Watcher.SpinningTop.SpawnWarpPoint += SpinningTop_SpawnWarpPoint;
             On.Watcher.SpinningTop.RaiseRippleLevel += SpinningTop_RaiseRippleLevel;
@@ -659,6 +661,60 @@ namespace RainMeadow
 
 
 
+
+        public static Menu.SlideShow.SlideShowID? WatcherEndingSlideShow(int endingID) => endingID switch
+        {
+            1 => Watcher.WatcherEnums.SlideShowID.EndingSpinningTop,
+            2 => Watcher.WatcherEnums.SlideShowID.EndingRot,
+            3 => Watcher.WatcherEnums.SlideShowID.EndingVoidWeaver,
+            _ => null,
+        };
+
+        private void ProcessManager_RequestMainProcessSwitch_WatcherEnding(On.ProcessManager.orig_RequestMainProcessSwitch_ProcessID orig, ProcessManager self, ProcessManager.ProcessID ID)
+        {
+            // WAUA_TOYS, WORA_AI and the Void Weaver end the campaign with this switch in the finishing player's game only.
+            if (ID == ProcessManager.ProcessID.SlideShow && RPCEvent.currentRPCEvent is null && self.upcomingProcess is null
+                && self.currentMainLoop is RainWorldGame && isStoryMode(out _)
+                && self.nextSlideshow is Menu.SlideShow.SlideShowID slideShow
+                && WatcherEndingSlideShow(self.rainWorld.progression.miscProgressionData.watcherEndingID) == slideShow)
+            {
+                int endingID = self.rainWorld.progression.miscProgressionData.watcherEndingID;
+                if (OnlineManager.lobby.isOwner)
+                {
+                    foreach (var player in OnlineManager.players)
+                    {
+                        if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.GoToWatcherEnding, endingID);
+                    }
+                }
+                else
+                {
+                    OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.GoToWatcherEnding, endingID);
+                }
+            }
+            orig(self, ID);
+        }
+
+        private void RainWorldGame_BeatGameMode_WatcherAscension(On.RainWorldGame.orig_BeatGameMode orig, RainWorldGame game, bool standardVoidSea)
+        {
+            orig(game, standardVoidSea);
+            // EndCredits records the Ascension ending during the in-game credits of the player who dove into the void sea.
+            if (!standardVoidSea && RPCEvent.currentRPCEvent is null && game.creditsRoll != null && isStoryMode(out _)
+                && game.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher
+                && game.rainWorld.progression.miscProgressionData.watcherEndingID == 4)
+            {
+                if (OnlineManager.lobby.isOwner)
+                {
+                    foreach (var player in OnlineManager.players)
+                    {
+                        if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.GoToWatcherAscension);
+                    }
+                }
+                else
+                {
+                    OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.GoToWatcherAscension);
+                }
+            }
+        }
 
         public void Watcher_PrinceBehavior_InitateConversation(On.Watcher.PrinceBehavior.orig_InitateConversation orig, Watcher.PrinceBehavior self)
         {
