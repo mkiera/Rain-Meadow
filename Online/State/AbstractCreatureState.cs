@@ -69,12 +69,13 @@ namespace RainMeadow
             base.ReadTo(onlineEntity);
             var abstractCreature = (AbstractCreature)((OnlineCreature)onlineEntity).apo;
             creatureStateState.ReadTo(abstractCreature);
-            if (abstractCreature.abstractAI is AbstractCreatureAI absAi)
+            // A destination from the previous region can arrive while the creature's pathfinder is changing worlds.
+            if (abstractCreature.abstractAI is AbstractCreatureAI absAi
+                && (destination.room != absAi.destination.room || destination.abstractNode != absAi.destination.abstractNode)
+                && abstractCreature.world?.abstractRooms != null && abstractCreature.world.GetAbstractRoom(destination) != null
+                && (absAi.RealAI?.pathFinder is not PathFinder path || path.world == abstractCreature.world))
             {
-                if (destination.room != absAi.destination.room || destination.abstractNode != absAi.destination.abstractNode)
-                {
-                    absAi.SetDestinationNoPathing(destination, migrate: true);
-                }
+                absAi.SetDestinationNoPathing(destination, migrate: true);
             }
             abstractCreature.Hypothermia = Hypothermia;
         }

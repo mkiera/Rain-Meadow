@@ -664,7 +664,9 @@ namespace RainMeadow
                 else if (warpUsed)
                 {
                     RainMeadow.Debug("getting warp point!");
-                    //somehow WorldLoaded() gets called more than once in a row and leads to this exception when spawning from echo warp. No big issue tho..
+                    // Guest PerformWarp can signal ready before the host sends the callback, or after vanilla clears it.
+                    if (self.specialWarpCallback == null && self.worldLoader == null && self.warpWorldLoader == null
+                        && isStoryMode(out _) && !OnlineManager.lobby.isOwner) return;
                     Watcher.WarpPoint warpPoint = self.specialWarpCallback as Watcher.WarpPoint ?? throw new InvalidProgrammerException("watcher warp point doesnt exist at time of loading");
 
                     Watcher.WarpPoint.WarpPointData warpData = warpPoint.overrideData ?? warpPoint.Data;

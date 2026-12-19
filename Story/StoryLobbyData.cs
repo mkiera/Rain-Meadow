@@ -78,6 +78,10 @@ namespace RainMeadow
             public List<int> spinningTopEncounters;
             [OnlineField]
             public uint campaignGeneration;
+            [OnlineField]
+            public byte watcherEndings;
+            [OnlineField]
+            public int watcherSeed;
 
             [OnlineField(nullable = true)]
             public MenuSaveStateState? currentMenuSaveState;
@@ -127,6 +131,14 @@ namespace RainMeadow
                 maximumRippleLevel = storyGameMode.maximumRippleLevel;
                 spinningTopEncounters = storyGameMode.spinningTopEncounters; // recreated and sended when an encounter is added
                 campaignGeneration = storyGameMode.campaignGeneration;
+                var hostProgression = RWCustom.Custom.rainWorld.progression?.miscProgressionData;
+                if (currentCampaign == Watcher.WatcherEnums.SlugcatStatsName.Watcher && hostProgression?.integersWatcher != null)
+                {
+                    watcherSeed = hostProgression.watcherCampaignSeed;
+                    watcherEndings = RainMeadow.StoryWatcherEndings(hostProgression);
+                    if (currentGameState?.session is StoryGameSession { finalWarpSequenceStarted: true })
+                        watcherEndings |= RainMeadow.WatcherFinalWarpActive;
+                }
 
                 food = (currentGameState?.Players[0].state as PlayerState)?.foodInStomach ?? 0;
                 quarterfood = (currentGameState?.Players[0].state as PlayerState)?.quarterFoodPoints ?? 0;
@@ -152,6 +164,8 @@ namespace RainMeadow
                 story.maximumRippleLevel = maximumRippleLevel;
                 story.spinningTopEncounters = new(spinningTopEncounters);
                 story.campaignGeneration = campaignGeneration;
+                story.hostWatcherEndings = watcherEndings;
+                story.hostWatcherSeed = watcherSeed;
 
                 // the host only fills food, karma, cycle and glow while it is in a game, in a menu they are defaults
                 if (currentGameState is not null && isInGame)
@@ -189,6 +203,9 @@ namespace RainMeadow
                 {
                     if (isInGame)
                     {
+                        // A guest may join after the initial warp. A stale host frame must not cancel a local start.
+                        if ((watcherEndings & RainMeadow.WatcherFinalWarpActive) != 0 && currentGameState.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher)
+                            storySession.finalWarpSequenceStarted = true;
                         storySession.saveState.cycleNumber = cycleNumber;
                         storySession.saveState.deathPersistentSaveData.karma = karma;
                         storySession.saveState.deathPersistentSaveData.karmaCap = karmaCap;

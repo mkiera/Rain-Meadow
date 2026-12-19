@@ -23,6 +23,8 @@
 - Fixed an issue with death messages where the attributed kill was incorrect ("X was slain by Z")
 
 ## Engine
+- Ignore remote creature destinations outside the current region during world changes
+- Reject late ownership requests for objects that have left the world to prevent errors during transitions
 - Fixes a few scenarios that could lead to a black screen of doom
 - Fixed Slugpups staying still while spectate menu was open with Stop Inputs While Spectating enabled
 - Fixed a LAN player being removed again and again while it was already being removed, after the host dropped
@@ -61,7 +63,16 @@
 - Updated the new Default song played in the lobby
 
 ## Story
+- Keep shortcuts usable while the Watcher’s final sequence reloads a region
+- Bring new Watcher guests to the host’s saved warp instead of the previous shelter
+- Wait for the host’s warp destination when a guest finishes the warp animation first
+- Let Watcher guests choose a ripple egg destination without a local campaign save
+- Share the host’s Watcher campaign seed and the stable warp count so players use the same destination sequence
+- Watcher: guests now use the host's Spinning Top, rot and Void Weaver endings in the host's campaign, so the final route opens for everyone after a rejoin
+- Fixed living moths appearing dead to other players
 - Fixed players sometimes waking up in a different shelter than the one they slept in
+- Fixed Watcher's Spinning Top, rot, Void Weaver and Ascension endings reaching only the player who finished them
+- Fixed Watcher progress made by one player, such as found warp points and Void Weaver and Prince encounters, not reaching the others or the saved game
 - Fixed shelters not closing for players with multiple slugcats when one of them was dead (Jolly)
 - Fixed a starving host closing every shelter before the other players were inside
 - Fixed players losing control when swimming from Moon's heart to Bitter Aerie

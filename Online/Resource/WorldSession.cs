@@ -190,12 +190,9 @@ namespace RainMeadow
                         );
                     }
                     rainCycleData = new RainCycleData(rainCycle);
-                    realizedRooms = new(
-                        resource
-                            .world.abstractRooms.Where(s => s.firstTimeRealized == false)
-                            .Select(r => (ushort)r.index)
-                            .ToList()
-                    );
+                    // Room deltas need a baseline while a final Watcher warp reloads WRSA in this active session.
+                    var rooms = resource.world.abstractRooms ?? Array.Empty<AbstractRoom>();
+                    realizedRooms = new(rooms.Where(r => !r.firstTimeRealized).Select(r => (ushort)r.index).ToList());
                 }
             }
 
@@ -218,7 +215,7 @@ namespace RainMeadow
 
                     ws.world.game.globalRain.waterFluxTicker = rainCycleData.waterFluxTicker;
 
-                    if (realizedRooms != null)
+                    if (realizedRooms != null && ws.world.abstractRooms != null)
                     {
                         foreach (var index in realizedRooms.list)
                         {

@@ -34,10 +34,22 @@ namespace RainMeadow
             On.Menu.KarmaLadderScreen.Update += KarmaLadderScreen_Update;
             On.Menu.KarmaLadderScreen.Singal += KarmaLadderScreen_Singal;
             On.HUD.KarmaMeter.RippleSymbolSprite += HUD_KarmaMeter_RippleSymbolSprite;
+            StoryWatcherEndingHooks();
+            var seed = typeof(PlayerProgression.MiscProgressionData).GetProperty(nameof(PlayerProgression.MiscProgressionData.watcherCampaignSeed));
+            new Hook(seed.GetGetMethod(), (Func<PlayerProgression.MiscProgressionData, int> orig, PlayerProgression.MiscProgressionData self) =>
+            {
+                if (isStoryMode(out var story) && !OnlineManager.lobby.isOwner && story.hostWatcherSeed != 0
+                    && story.currentCampaign == Watcher.WatcherEnums.SlugcatStatsName.Watcher
+                    && Custom.rainWorld?.processManager?.currentMainLoop is RainWorldGame { session: StoryGameSession }
+                        or Menu.FastTravelScreen { IsWarpFastTravelScreen: true })
+                    return story.hostWatcherSeed;
+                return orig(self);
+            });
 
             On.Menu.SleepAndDeathScreen.AddPassageButton += SleepAndDeathScreen_AddPassageButton;
             On.Menu.SleepAndDeathScreen.GetDataFromGame += SleepAndDeathScreen_GetDataFromGame;
             On.Menu.CustomEndGameScreen.GetDataFromSleepScreen += CustomEndGameScreen_GetDataFromSleepScreen;
+            On.RainWorldGame.CommunicateWithUpcomingProcess += PrepareWatcherWarpMap;
             On.Menu.FastTravelScreen.ctor += FastTravelScreen_ctor;
             IL.Menu.FastTravelScreen.ctor += FastTravelScreen_ctor_ClientDontFilterRegions;
             On.Menu.FastTravelScreen.StepRegion += FastTravelScreen_StepRegion;
@@ -142,6 +154,9 @@ namespace RainMeadow
             On.Watcher.PrinceBehavior.InitateConversation += Watcher_PrinceBehavior_InitateConversation;
             On.SSOracleBehavior.Update += SSOracleBehavior_Update;
             On.SSOracleBehavior.SSOracleMeetPurple.Update += SSOracleBehavior_SSOracleMeetPurple_Update;
+            On.ProcessManager.RequestMainProcessSwitch_ProcessID += ProcessManager_RequestMainProcessSwitch_WatcherEnding;
+            On.RainWorldGame.BeatGameMode += RainWorldGame_BeatGameMode_WatcherAscension;
+            On.RainWorldGame.Update += WatcherProgressSync.RainWorldGame_Update;
             IL.Watcher.Barnacle.LoseShell += Watcher_Barnacle_LoseShell;
             On.Watcher.SpinningTop.SpawnWarpPoint += SpinningTop_SpawnWarpPoint;
             On.Watcher.SpinningTop.RaiseRippleLevel += SpinningTop_RaiseRippleLevel;
@@ -659,6 +674,60 @@ namespace RainMeadow
 
 
 
+
+        public static Menu.SlideShow.SlideShowID? WatcherEndingSlideShow(int endingID) => endingID switch
+        {
+            1 => Watcher.WatcherEnums.SlideShowID.EndingSpinningTop,
+            2 => Watcher.WatcherEnums.SlideShowID.EndingRot,
+            3 => Watcher.WatcherEnums.SlideShowID.EndingVoidWeaver,
+            _ => null,
+        };
+
+        private void ProcessManager_RequestMainProcessSwitch_WatcherEnding(On.ProcessManager.orig_RequestMainProcessSwitch_ProcessID orig, ProcessManager self, ProcessManager.ProcessID ID)
+        {
+            // WAUA_TOYS, WORA_AI and the Void Weaver end the campaign with this switch in the finishing player's game only.
+            if (ID == ProcessManager.ProcessID.SlideShow && RPCEvent.currentRPCEvent is null && self.upcomingProcess is null
+                && self.currentMainLoop is RainWorldGame && isStoryMode(out _)
+                && self.nextSlideshow is Menu.SlideShow.SlideShowID slideShow
+                && WatcherEndingSlideShow(self.rainWorld.progression.miscProgressionData.watcherEndingID) == slideShow)
+            {
+                int endingID = self.rainWorld.progression.miscProgressionData.watcherEndingID;
+                if (OnlineManager.lobby.isOwner)
+                {
+                    foreach (var player in OnlineManager.players)
+                    {
+                        if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.GoToWatcherEnding, endingID);
+                    }
+                }
+                else
+                {
+                    OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.GoToWatcherEnding, endingID);
+                }
+            }
+            orig(self, ID);
+        }
+
+        private void RainWorldGame_BeatGameMode_WatcherAscension(On.RainWorldGame.orig_BeatGameMode orig, RainWorldGame game, bool standardVoidSea)
+        {
+            orig(game, standardVoidSea);
+            // EndCredits records the Ascension ending during the in-game credits of the player who dove into the void sea.
+            if (!standardVoidSea && RPCEvent.currentRPCEvent is null && game.creditsRoll != null && isStoryMode(out _)
+                && game.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher
+                && game.rainWorld.progression.miscProgressionData.watcherEndingID == 4)
+            {
+                if (OnlineManager.lobby.isOwner)
+                {
+                    foreach (var player in OnlineManager.players)
+                    {
+                        if (!player.isMe) player.InvokeOnceRPC(StoryRPCs.GoToWatcherAscension);
+                    }
+                }
+                else
+                {
+                    OnlineManager.lobby.owner.InvokeOnceRPC(StoryRPCs.GoToWatcherAscension);
+                }
+            }
+        }
 
         public void Watcher_PrinceBehavior_InitateConversation(On.Watcher.PrinceBehavior.orig_InitateConversation orig, Watcher.PrinceBehavior self)
         {
@@ -1846,10 +1915,23 @@ namespace RainMeadow
             orig(self, endGameID);
         }
 
+        private void PrepareWatcherWarpMap(On.RainWorldGame.orig_CommunicateWithUpcomingProcess orig, RainWorldGame game, MainLoopProcess next)
+        {
+            // Vanilla skips the map for guests without a local save, then immediately writes its currentPlayerRegion.
+            if (next is Menu.FastTravelScreen { IsWarpFastTravelScreen: true } screen && isStoryMode(out _)
+                && game.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher && screen.mapData?.discoveredWarpRegions == null)
+            {
+                screen.mapData = new HUD.Map.MapData(null, game.rainWorld) { regionName = game.overWorld.activeWorld.name };
+                screen.mapData.InitWarpData(game.GetStorySession.saveState);
+                screen.warpPointModeAvailable = screen.mapData.discoveredWarpRegions.Count > 0;
+            }
+            orig(game, next);
+        }
+
         private void FastTravelScreen_ctor(On.Menu.FastTravelScreen.orig_ctor orig, Menu.FastTravelScreen self, ProcessManager manager, ProcessManager.ProcessID ID)
         {
             orig(self, manager, ID);
-            if (isStoryMode(out _) && !OnlineManager.lobby.isOwner)
+            if (!self.IsWarpFastTravelScreen && isStoryMode(out _) && !OnlineManager.lobby.isOwner)
             {
                 StoryMenuHelpers.RemoveMenuObjects(self.mapButtonPrompt, self.prevButton, self.nextButton, self.chooseButton, self.buttonInstruction);
             }
@@ -1877,7 +1959,7 @@ namespace RainMeadow
 
         private void FastTravelScreen_StepRegion(On.Menu.FastTravelScreen.orig_StepRegion orig, Menu.FastTravelScreen self, int change)
         {
-            if (isStoryMode(out _) && !OnlineManager.lobby.isOwner) return;
+            if (!self.IsWarpFastTravelScreen && isStoryMode(out _) && !OnlineManager.lobby.isOwner) return;
             orig(self, change);
         }
 
@@ -1885,7 +1967,7 @@ namespace RainMeadow
 
         private void FastTravelScreen_InitiateRegionSwitch(On.Menu.FastTravelScreen.orig_InitiateRegionSwitch orig, Menu.FastTravelScreen self, int switchToRegion)
         {
-            if (isStoryMode(out var storyGameMode) && !OnlineManager.lobby.isOwner)
+            if (!self.IsWarpFastTravelScreen && isStoryMode(out var storyGameMode) && !OnlineManager.lobby.isOwner)
             {
                 if (storyGameMode.region is not (null or ""))
                     switchToRegion = RegionAcronymToIndexForFastTravelScreen(self, storyGameMode.region);
@@ -1896,6 +1978,11 @@ namespace RainMeadow
 
         private void FastTravelScreen_Update(On.Menu.FastTravelScreen.orig_Update orig, Menu.FastTravelScreen self)
         {
+            if (self.IsWarpFastTravelScreen)
+            {
+                orig(self);
+                return;
+            }
             if (isStoryMode(out var storyGameMode) && !OnlineManager.lobby.isOwner && storyGameMode.region is not (null or ""))
             {
                 var hostCurrentRegion = RegionAcronymToIndexForFastTravelScreen(self, storyGameMode.region);
@@ -1928,7 +2015,7 @@ namespace RainMeadow
 
         private void FastTravelScreen_Singal_ClientLoadGameNormally(On.Menu.FastTravelScreen.orig_Singal orig, Menu.FastTravelScreen self, Menu.MenuObject sender, string message)
         {
-            if (isStoryMode(out _) && !OnlineManager.lobby.isOwner)
+            if (!self.IsWarpFastTravelScreen && isStoryMode(out _) && !OnlineManager.lobby.isOwner)
             {
                 if (message == "HOLD TO START")
                 {
@@ -2039,6 +2126,12 @@ namespace RainMeadow
             return host;
         }
 
+        private static void AdoptSavedWatcherWarp(StoryGameMode story, SaveState save)
+        {
+            if (save.saveStateNumber == Watcher.WatcherEnums.SlugcatStatsName.Watcher && string.IsNullOrEmpty(story.myLastDenPos))
+                story.myLastWarp ??= save.warpPointTargetAfterWarpPointSave;
+        }
+
         private void SaveStateHandler(PlayerProgression self, StoryGameMode storyGameMode, RainWorldGame game)
         {
             RainMeadow.Debug("story: found loaded game state");
@@ -2055,6 +2148,9 @@ namespace RainMeadow
                         if (!hostEncounters.Contains(encounter)) hostEncounters.Add(encounter);
                     }
                 }
+                // A creature-only lobby has no Player to choose the initial Watcher seed.
+                if (self.currentSaveState.saveStateNumber == Watcher.WatcherEnums.SlugcatStatsName.Watcher && self.miscProgressionData.watcherCampaignSeed == 0)
+                    self.miscProgressionData.watcherCampaignSeed = UnityEngine.Random.Range(1, 100000);
                 storyGameMode.saveStateString = SaveStateToString(self.currentSaveState);
             }
             else
@@ -2064,8 +2160,10 @@ namespace RainMeadow
                 hostSaveState.LoadGame(InflateJoarXML(storyGameMode.saveStateString ?? ""), game);
                 self.currentSaveState = ApplyClientSaveState(hostSaveState, self.currentSaveState);
                 storyGameMode.appliedSaveStateString = storyGameMode.saveStateString;
+                AdoptSavedWatcherWarp(storyGameMode, self.currentSaveState);
             }
 
+            WatcherProgressSync.Loaded(self.currentSaveState);
             RainMeadow.Debug($"START DENPOS save:{self.currentSaveState.denPosition} last:{storyGameMode.myLastDenPos} lobby:{storyGameMode.defaultDenPos}");
             RainMeadow.Debug($"START WARPPOS save:{self.currentSaveState.warpPointTargetAfterWarpPointSave} last:{storyGameMode.myLastWarp}");
 
@@ -2217,6 +2315,7 @@ namespace RainMeadow
                     self.warpPointTargetAfterWarpPointSave = storyGameMode.myLastWarp; // I think we should clear this on session ended to reset so incoming players arent' dropped at a portal
                 }
             }
+            if (survived) WatcherProgressSync.Flush(self);
             orig(self, game, survived, newMalnourished);
         }
 

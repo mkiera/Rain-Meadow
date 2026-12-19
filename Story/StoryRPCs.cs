@@ -51,6 +51,73 @@ namespace RainMeadow
         }
 
         [RPCMethod]
+        public static void GoToWatcherEnding(RPCEvent rpc, int endingID)
+        {
+            if (rpc != null && !OnlineManager.lobby.isOwner && OnlineManager.lobby.owner != rpc.from) return;
+            if (rpc != null && OnlineManager.lobby.isOwner)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe && player != rpc.from) player.InvokeOnceRPC(GoToWatcherEnding, endingID);
+                }
+            }
+            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+            if (RainMeadow.WatcherEndingSlideShow(endingID) is not Menu.SlideShow.SlideShowID slideShow) return;
+            // The Spinning Top, rot and Void Weaver endings run BeatGameMode only in the game of the player who finished them.
+            game.manager.statsAfterCredits = false;
+            game.rainWorld.progression.miscProgressionData.watcherEndingID = endingID;
+            if (endingID == 2) game.cameras[0].ExitCutsceneMode();
+            if (RainMeadow.isStoryMode(out var story) && game.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher)
+            {
+                bool wasApplying = story.applyingRemoteDenLocation;
+                story.applyingRemoteDenLocation = true;
+                try
+                {
+                    RainWorldGame.BeatGameMode(game, false);
+                }
+                finally
+                {
+                    story.applyingRemoteDenLocation = wasApplying;
+                }
+            }
+            game.manager.nextSlideshow = slideShow;
+            game.manager.RequestMainProcessSwitch(ProcessManager.ProcessID.SlideShow);
+        }
+
+        [RPCMethod]
+        public static void GoToWatcherAscension(RPCEvent rpc)
+        {
+            if (rpc != null && !OnlineManager.lobby.isOwner && OnlineManager.lobby.owner != rpc.from) return;
+            if (rpc != null && OnlineManager.lobby.isOwner)
+            {
+                foreach (var player in OnlineManager.players)
+                {
+                    if (!player.isMe && player != rpc.from) player.InvokeOnceRPC(GoToWatcherAscension);
+                }
+            }
+            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+            // A player who dives too gets the ending from their own in-game credits.
+            if (game.creditsRoll != null) return;
+            // The in-game credits after the void sea dive run BeatGameMode only in the game of the player who dove.
+            game.manager.statsAfterCredits = true;
+            game.rainWorld.progression.miscProgressionData.watcherEndingID = 4;
+            if (RainMeadow.isStoryMode(out var story) && game.StoryCharacter == Watcher.WatcherEnums.SlugcatStatsName.Watcher)
+            {
+                bool wasApplying = story.applyingRemoteDenLocation;
+                story.applyingRemoteDenLocation = true;
+                try
+                {
+                    RainWorldGame.BeatGameMode(game, false);
+                }
+                finally
+                {
+                    story.applyingRemoteDenLocation = wasApplying;
+                }
+            }
+            game.manager.RequestMainProcessSwitch(ProcessManager.ProcessID.Credits);
+        }
+
+        [RPCMethod]
         public static void ChangeFood(short amt)
         {
             if (RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game)
@@ -496,11 +563,27 @@ namespace RainMeadow
         }
 
         [RPCMethod]
+        public static void RequestWatcherProgress(RPCEvent rpc, uint generation, int cycle)
+        {
+            if (!RainMeadow.isStoryMode(out var story) || generation != story.campaignGeneration) return;
+            if (OnlineManager.lobby.isOwner) WatcherProgressSync.CatchUp(rpc.from, cycle);
+        }
+
+        [RPCMethod]
+        public static void WatcherProgressChanged(RPCEvent rpc, uint generation, int cycle, System.Collections.Generic.List<string> ops)
+        {
+            if (!RainMeadow.isStoryMode(out var story) || generation != story.campaignGeneration) return;
+            if (!OnlineManager.lobby.isOwner && OnlineManager.lobby.owner != rpc.from) return;
+            WatcherProgressSync.Apply(rpc.from, cycle, ops);
+        }
+
+        [RPCMethod]
         public static void PrinceSetHighestConversation(RPCEvent rpc, int newValue)
         {
             if (rpc != null && OnlineManager.lobby.owner != rpc.from) return;
             if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
-            game.GetStorySession.saveState.miscWorldSaveData.highestPrinceConversationSeen = newValue;
+            var misc = game.GetStorySession.saveState.miscWorldSaveData;
+            misc.highestPrinceConversationSeen = System.Math.Max(misc.highestPrinceConversationSeen, newValue);
         }
 
         [RPCMethod]
