@@ -378,6 +378,13 @@ namespace RainMeadow
         }
 
         [RPCMethod]
+        public static void WatcherProgressChanged(RPCEvent rpc, System.Collections.Generic.List<string> ops)
+        {
+            if (!OnlineManager.lobby.isOwner && OnlineManager.lobby.owner != rpc.from) return;
+            WatcherProgressSync.Apply(rpc.from, ops);
+        }
+
+        [RPCMethod]
         public static void PrinceSetHighestConversation(RPCEvent rpc, int newValue)
         {
             if (rpc != null && OnlineManager.lobby.owner != rpc.from) return;

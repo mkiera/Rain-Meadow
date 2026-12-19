@@ -130,6 +130,7 @@ namespace RainMeadow
             On.Watcher.WarpPoint.WarpPrecast += Watcher_WarpPoint_WarpPrecast;
             //On.Watcher.WarpPoint.PerformWarp += WarpPoint_PerformWarp;
             On.Watcher.PrinceBehavior.InitateConversation += Watcher_PrinceBehavior_InitateConversation;
+            On.RainWorldGame.Update += WatcherProgressSync.RainWorldGame_Update;
             IL.Watcher.Barnacle.LoseShell += Watcher_Barnacle_LoseShell;
             On.Watcher.SpinningTop.SpawnWarpPoint += SpinningTop_SpawnWarpPoint;
             On.Watcher.SpinningTop.RaiseRippleLevel += SpinningTop_RaiseRippleLevel;
