@@ -574,7 +574,8 @@ namespace RainMeadow
         {
             if (rpc != null && OnlineManager.lobby.owner != rpc.from) return;
             if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
-            game.GetStorySession.saveState.miscWorldSaveData.highestPrinceConversationSeen = newValue;
+            var misc = game.GetStorySession.saveState.miscWorldSaveData;
+            misc.highestPrinceConversationSeen = System.Math.Max(misc.highestPrinceConversationSeen, newValue);
         }
 
         [RPCMethod]

@@ -7,15 +7,16 @@ namespace RainMeadow
     // Every copy sends what changed in its own state to the host, which applies it and passes it to the others.
     public static class WatcherProgressSync
     {
-        // MiscWorldSaveData.integersWatcher slots that only grow: Void Weaver encounters (4), Prince encounters (6),
+        // MiscWorldSaveData.integersWatcher slots that only grow: Void Weaver encounters (4),
         // warp points sealed (8), rot spreads (9), cycle of the last Prince encounter (11), highest Prince
         // conversation (12), Prince Void Weaver dialog (13) and growth acknowledgement (14).
-        private static readonly int[] growingInts = { 4, 6, 8, 9, 11, 12, 13, 14 };
+        private static readonly int[] growingInts = { 4, 8, 9, 11, 12, 13, 14 };
 
         private class Progress
         {
             public int[] ints = new int[growingInts.Length];
-            public bool lockedOuterRim, visitedShop, sawVoidBath;
+            public int princeStage;
+            public bool visitedShop, sawVoidBath;
             public List<string> rot = new(), rotSpread = new(), sealedByAbility = new(), sealedByVoidWeaver = new();
             public Dictionary<string, string> warps = new();
 
@@ -24,7 +25,7 @@ namespace RainMeadow
                 var misc = save.miscWorldSaveData;
                 var p = new Progress
                 {
-                    lockedOuterRim = misc.lockedOuterRimProgressionFlag,
+                    princeStage = PrinceStage(misc),
                     visitedShop = misc.visitedShopRoom,
                     sawVoidBath = save.deathPersistentSaveData.sawVoidBathSlideshow,
                     rot = new(misc.regionsInfectedBySentientRot),
@@ -37,6 +38,10 @@ namespace RainMeadow
                 return p;
             }
         }
+
+        // Each encounter locks the Outer Rim, then unlocking it advances the count. A delayed lock belongs to its original count.
+        private static int PrinceStage(MiscWorldSaveData misc) =>
+            2 * misc.numberOfPrinceEncounters + (misc.lockedOuterRimProgressionFlag ? 1 : 0);
 
         private static SaveState? lastSave;
         private static Progress? last;
@@ -101,9 +106,9 @@ namespace RainMeadow
             {
                 if (to.ints[i] > from.ints[i]) ops.Add($"int\t{growingInts[i]}\t{to.ints[i]}");
             }
-            if (to.lockedOuterRim != from.lockedOuterRim) ops.Add($"bool\tlockedOuterRim\t{(to.lockedOuterRim ? 1 : 0)}");
-            if (to.visitedShop != from.visitedShop) ops.Add($"bool\tvisitedShop\t{(to.visitedShop ? 1 : 0)}");
-            if (to.sawVoidBath != from.sawVoidBath) ops.Add($"bool\tsawVoidBath\t{(to.sawVoidBath ? 1 : 0)}");
+            if (to.princeStage > from.princeStage) ops.Add($"prince\tstage\t{to.princeStage}");
+            if (to.visitedShop && !from.visitedShop) ops.Add("bool\tvisitedShop\t1");
+            if (to.sawVoidBath && !from.sawVoidBath) ops.Add("bool\tsawVoidBath\t1");
             ListChanges(ops, "rot", from.rot, to.rot);
             ListChanges(ops, "rotSpread", from.rotSpread, to.rotSpread);
             ListChanges(ops, "sealedByAbility", from.sealedByAbility, to.sealedByAbility);
@@ -149,11 +154,17 @@ namespace RainMeadow
                         if (int.TryParse(parts[1], out int slot) && growingInts.Contains(slot) && int.TryParse(parts[2], out int value) && value > misc.integersWatcher[slot])
                             misc.integersWatcher[slot] = value;
                         break;
+                    case "prince":
+                        if (int.TryParse(parts[2], out int stage) && stage > PrinceStage(misc))
+                        {
+                            misc.numberOfPrinceEncounters = stage / 2;
+                            misc.lockedOuterRimProgressionFlag = stage % 2 == 1;
+                        }
+                        break;
                     case "bool":
-                        bool on = parts[2] == "1";
-                        if (parts[1] == "lockedOuterRim") misc.lockedOuterRimProgressionFlag = on;
-                        else if (parts[1] == "visitedShop") misc.visitedShopRoom = on;
-                        else if (parts[1] == "sawVoidBath") save.deathPersistentSaveData.sawVoidBathSlideshow = on;
+                        if (parts[2] != "1") break;
+                        if (parts[1] == "visitedShop") misc.visitedShopRoom = true;
+                        else if (parts[1] == "sawVoidBath") save.deathPersistentSaveData.sawVoidBathSlideshow = true;
                         break;
                     case "add":
                         if (ListNamed(save, parts[1]) is List<string> addTo && !addTo.Contains(parts[2])) addTo.Add(parts[2]);
