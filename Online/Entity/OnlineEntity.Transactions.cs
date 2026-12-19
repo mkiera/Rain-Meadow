@@ -32,6 +32,12 @@
         {
             RainMeadow.Debug(this);
             RainMeadow.Debug("Requested by : " + request.from.id);
+            // Deregistration is deferred after leaving the last resource, so a request can still find this entity.
+            if (primaryResource is null)
+            {
+                request.from.QueueEvent(new GenericResult.Error(request));
+                return;
+            }
             if (isTransferable && this.isMine)
             {
                 request.from.QueueEvent(new GenericResult.Ok(request)); // your request was well received, now please be patient while I transfer it
